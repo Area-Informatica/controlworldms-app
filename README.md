@@ -1,56 +1,218 @@
-# Welcome to your Expo app 👋
+# Control WorldMS — app móvil
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App para Android e iOS (Expo SDK 57, React Native) de la plataforma **Control WorldMS**.
+Comparte backend, usuarios y datos con la web (`../controlworldms`): un checklist hecho en
+la app aparece en la web igual que uno hecho en el navegador.
 
-## Get started
+## Qué hace hoy
 
-1. Install dependencies
+- **Ingreso** con el mismo correo y contraseña de la web (incluye verificación en dos pasos).
+- **Vehículos**: listado y búsqueda por patente, para **consultar** la documentación.
+- **Documentación a mano**: estado de cada documento (vigente, por vencer, vencido, faltante)
+  y PDF descargable, que queda guardado en el teléfono para abrirlo sin señal.
+- **Checklist vehicular**: plantilla, odómetro, ítems (sí/no, foto, documentales), incidentes
+  con foto, firma con el dedo y QR para la firma del supervisor.
+  **Solo se puede iniciar escaneando el QR pegado en el vehículo**, para asegurar que el
+  conductor está frente a él (ver "Quién ve qué").
+- **Historial** de los checklists propios, con detalle, fotos, firmas y PDF.
+- **Funciona sin conexión**: se puede llenar y firmar un checklist sin señal; se envía solo
+  cuando vuelve la conexión.
 
-   ```bash
-   npm install
-   ```
+## Puesta en marcha
 
-2. Start the app
+### 1. Backend (`../controlworldms`)
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+La app usa la API `/api/app/v1`, que vive en el backend Laravel.
 
 ```bash
-npm run reset-project
+php artisan migrate          # agrega client_uuid a tb_registro_checklist_vehiculo
+php artisan serve --host=0.0.0.0 --port=8000   # 0.0.0.0 para que el teléfono llegue por la red
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Límites de PHP a revisar en el servidor (`php.ini`), porque un checklist sube fotos:
 
-### Other setup steps
+| Directiva             | Por defecto | Recomendado |
+| --------------------- | ----------- | ----------- |
+| `post_max_size`       | 8M          | 32M         |
+| `upload_max_filesize` | 2M          | 8M          |
+| `max_file_uploads`    | 20          | 30          |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+La app reduce cada foto (lado mayor 1280 px) y limita los incidentes a 8 para caber en los
+valores por defecto, y el servidor rechaza el envío si recibe menos archivos de los enviados.
 
-## Learn more
+### 2. App
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm install
+cp .env.example .env.local   # y poner la IP de su computador: http://192.168.x.x:8000
+npx expo start
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Abrir con **Expo Go** (escanear el QR de la terminal) con el teléfono en la misma red wifi.
+Todos los módulos que usa la app vienen incluidos en Expo Go.
 
-## Join the community
+- `.env` apunta a producción (`https://controlworldms.cl`); `.env.local` lo sobreescribe en
+  desarrollo y no se sube al repositorio.
+- La dirección del servidor también se puede cambiar en el teléfono: pantalla de ingreso →
+  enlace del servidor al pie.
+- Tras cambiar un `.env`, reiniciar `npx expo start`.
 
-Join our community of developers creating universal apps.
+## Quién ve qué
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Son dos permisos distintos: **ver la documentación** de un vehículo y **hacerle el
+checklist**. El primero se limita, el segundo no.
+
+- **Documentación** (listado de Vehículos, ficha y PDF): cada usuario ve solo los vehículos
+  de los **proyectos que tiene asignados** —los que se marcan al editarlo en la web,
+  "Seleccionar Proyectos"—, igual que el listado de vehículos de la web. Un conductor no
+  entra a la documentación de otras faenas. Quien administra la flota (permiso
+  `vehiculos.index`) los ve todos. El filtro vive en `AlcanceVehiculos` del backend; un
+  vehículo de otro proyecto responde 403 con el motivo, que la app muestra tal cual.
+- **Checklist**: a cualquier vehículo, siempre que se escanee el adhesivo pegado en él. Si
+  el conductor está parado al lado, puede revisarlo aunque sea de otra faena; es lo mismo
+  que hace la web con el QR. El permiso de escaneo vive en memoria (`src/lib/escaneo.ts`),
+  vence a los 15 minutos y se borra al terminar o cerrar la app: no se puede "guardar" un
+  vehículo para llenarlo después desde el escritorio.
+  - Un vehículo fuera de sus proyectos no está en el catálogo descargado, así que solo se
+    pide al servidor al escanearlo (`/vehiculos/{id}/para-checklist`): para ese caso hace
+    falta señal. La app lo lleva directo al formulario, avisa que es de otro proyecto y no
+    lo suma al listado ni descarga sus PDF.
+- **Historial**: cada usuario ve solo sus propios checklists. El backend lo acota por
+  `usuario_id`, igual que "Mis Checklists" en la web.
+
+> Para ver a quién le queda vacío el listado de vehículos:
+>
+> ```bash
+> php artisan vehiculos:revisar-alcance
+> ```
+>
+> Un usuario sin proyectos asignados no ve la documentación de ninguno (aunque sí puede
+> hacer checklists). Para desactivar el filtro, poner `'filtrar_por_proyecto' => false` en
+> `config/vehiculos.php`; no es una variable de entorno, se cambia en el repositorio.
+
+## Archivos guardados en el teléfono
+
+Los PDF (documentos de vehículos y comprobantes de checklist) se descargan **una sola vez**
+y quedan en la carpeta de documentos de la app, no en la caché: así el sistema no los borra
+al liberar espacio y siguen disponibles sin señal.
+
+- Cada archivo lleva su versión en el nombre, tomada de `actualizado_en`. Si el documento se
+  renueva o el checklist se firma o aprueba, se baja la versión nueva y se borra la anterior.
+- Antes de darlos por buenos se comprueba que sean un PDF legible. Si la descarga se cortó,
+  el archivo se borró desde fuera de la app o quedó corrupto, se vuelve a descargar solo.
+- El comprobante se puede bajar desde el propio listado del historial, sin entrar al detalle.
+- En Perfil → Archivos descargados se ve cuánto ocupan y se pueden borrar todos.
+
+## Rendimiento en equipos de gama baja
+
+La app está pensada para teléfonos modestos de terreno:
+
+- Listas virtualizadas con `initialNumToRender` bajo, `windowSize` reducido y
+  `removeClippedSubviews` en Android: solo se dibuja lo que se ve.
+- Tarjetas de ítem y filas memoizadas, con manejadores estables: responder un ítem
+  redibuja esa tarjeta, no las otras 40 del checklist.
+- Las fotos se reducen a 1280 px de lado mayor antes de guardarse, y se toman de a una.
+- Los modales (incidente, firma) se montan solo al abrirlos.
+- El borrador se guarda con medio segundo de espera entre escrituras, no en cada tecla.
+
+## Cómo funciona sin conexión
+
+```
+Formulario ──► borrador (SQLite, se guarda mientras se llena)
+     │
+     └─ firmar ──► cola de envío (SQLite) + fotos y firma en disco
+                        │
+                        ├─ con señal: se envía de inmediato
+                        └─ sin señal: queda "por enviar" y se reintenta solo al recuperar
+                           conexión, al abrir la app y cada minuto mientras está abierta
+```
+
+- **Catálogo** (`src/lib/catalogo.ts`): al iniciar sesión se descarga `/catalogo` —vehículos
+  con documentos e incidentes abiertos, plantillas con sus ítems— y se guarda en SQLite. Con
+  eso se puede abrir la ficha de un vehículo y llenar un checklist sin señal.
+- **Cola** (`src/lib/cola.ts`): todo checklist terminado pasa por la cola, haya o no señal.
+  Cada uno lleva un `client_uuid`; el backend lo usa para que un reintento nunca cree un
+  registro duplicado.
+- **Fecha real**: el checklist se registra con la hora en que se terminó (`realizado_en`),
+  no con la hora en que se sincronizó, así el reporte semanal lo cuenta en el día correcto.
+- **Errores**: fallos pasajeros (sin señal, 5xx) se reintentan; un rechazo de validación
+  (422) queda como "requiere atención" con el motivo, para reintentar o descartar a mano.
+- **Estado de documentos**: se recalcula en el teléfono con la fecha del día, porque los
+  datos guardados pueden tener días. El servidor lo vuelve a calcular al recibir el checklist.
+- Lo que **no** hace todavía: enviar con la app cerrada (ver "Siguientes pasos").
+
+## Estructura
+
+```
+src/
+  app/                      Rutas (Expo Router)
+    _layout.tsx             Fuentes, sesión y guardas de acceso
+    login.tsx
+    (app)/
+      _layout.tsx           Navegación + arranque de la sincronización
+      (tabs)/               Inicio · Vehículos · Historial · Perfil
+      escanear.tsx          Lector de QR
+      vehiculo/[id].tsx     Ficha y documentos
+      checklist/nuevo/[vehiculoId].tsx    Formulario
+      checklist/resultado/[uuid].tsx      Enviado / guardado / con error
+      checklist/[id].tsx    Detalle de un checklist del servidor
+      visor.tsx             Visor de PDF (iOS)
+  components/               Interfaz (ui/ = piezas base, checklist/ = formulario)
+  constants/theme.ts        Colores de la web (primary #009486, slate, semánticos)
+  lib/
+    api.ts  config.ts       Cliente HTTP y dirección del servidor
+    db.ts                   SQLite: caché y cola
+    sesion.tsx              Token (SecureStore) y usuario
+    catalogo.ts cola.ts borrador.ts sincronizacion.ts   Trabajo sin conexión
+    checklist.ts vehiculos.ts formato.ts                Reglas (sin dependencias nativas)
+    documentos.ts archivos.ts fotos.ts                  Archivos en el teléfono
+pruebas/                    Jest
+scripts/generar-iconos.mjs  Ícono y pantalla de carga
+```
+
+## API del backend (`/api/app/v1`)
+
+Autenticación con token personal de Sanctum (`Authorization: Bearer …`). Código en
+`controlworldms/app/Http/Controllers/Api/App` y `app/Services/Vehiculos`.
+
+| Método | Ruta                                        | Uso                                           |
+| ------ | ------------------------------------------- | --------------------------------------------- |
+| POST   | `/login`                                    | Entrega el token                              |
+| GET    | `/me` · POST `/logout`                      | Usuario actual · revoca el token              |
+| GET    | `/catalogo`                                 | Todo lo necesario para trabajar sin conexión  |
+| GET    | `/vehiculos/{id}`                           | Un vehículo al día                            |
+| GET    | `/vehiculos/{id}/documentos/{doc}/archivo`  | PDF del documento                             |
+| GET    | `/checklists`                               | Historial propio (paginado, filtro por estado)|
+| POST   | `/checklists`                               | Crea un checklist (multipart, idempotente)    |
+| GET    | `/checklists/{id}` · `/checklists/{id}/pdf` | Detalle · PDF                                 |
+
+## Verificación
+
+```bash
+npm test             # 53 pruebas: reglas, cola sin conexión (SQLite real) y pantallas
+npm run typecheck
+npm run lint
+npx expo-doctor
+```
+
+## Publicar
+
+`eas.json` trae tres perfiles. Con una cuenta de Expo (`npx eas-cli@latest login`):
+
+```bash
+npx eas-cli@latest build --profile preview --platform android   # APK para instalar directo
+npx eas-cli@latest build --profile production --platform all    # tiendas
+```
+
+El identificador de la app (`bundleIdentifier` / `package` en `app.json`) es
+`cl.worldclassms.control`; una vez publicada en las tiendas no se puede cambiar. Si se quiere,
+reemplazar el ícono antes del primer build (`npm run iconos`, ver el script).
+El servidor de producción debe usar **https**: iOS y Android bloquean http en apps publicadas.
+
+## Siguientes pasos sugeridos
+
+1. Envío en segundo plano con la app cerrada (`expo-background-task`; requiere build propio).
+2. Notificaciones: checklist aprobado o rechazado, documentos por vencer.
+3. Firma del supervisor dentro de la app (hoy es por QR hacia la web).
+4. Abrir la app al escanear el QR con la cámara del teléfono (enlaces universales).
+5. Nuevos módulos sobre la misma base: incidentes, mantenciones, activos fijos.

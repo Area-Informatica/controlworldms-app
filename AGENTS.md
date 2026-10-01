@@ -39,3 +39,13 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Este proyecto
+
+App móvil de Control WorldMS (checklist y documentación de vehículos). Lea `README.md` antes de cambiar algo.
+
+- **Idioma**: el código, los comentarios y la interfaz están en español, igual que el backend (`../controlworldms`).
+- **Backend compartido**: la app consume `/api/app/v1` del Laravel de `../controlworldms`. Un cambio en la forma de los datos se hace en ambos lados (`AppMovilPresenter.php` ↔ `src/types.ts`). La API está versionada porque las apps instaladas no se actualizan junto con el servidor: no rompa `v1`.
+- **Primero sin conexión**: todo checklist pasa por la cola (`src/lib/cola.ts`); las pantallas leen de la base local y actualizan cuando hay señal. No agregue flujos que solo funcionen en línea sin dejarlo explícito en la interfaz.
+- **Colores**: solo los de `src/constants/theme.ts` (paleta de la web). No escriba colores sueltos en las pantallas.
+- **Pruebas**: `npm test` debe pasar. Las reglas de negocio van en `src/lib` sin dependencias nativas para poder probarlas.

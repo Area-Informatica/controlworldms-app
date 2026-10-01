@@ -1,0 +1,223 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Constants from 'expo-constants';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Etiqueta, Separador, Tarjeta } from '@/components/ui/basicos';
+import { Boton, type NombreIcono } from '@/components/ui/boton';
+import { EncabezadoPestana } from '@/components/ui/pantalla';
+import { Texto } from '@/components/ui/texto';
+import { Espacio, Fuentes } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useCatalogo } from '@/lib/catalogo';
+import { sincronizar, useCola } from '@/lib/cola';
+import { obtenerServidor } from '@/lib/config';
+import { borrarDescargados, espacioDescargado } from '@/lib/documentos';
+import { haceCuanto, iniciales, tamano } from '@/lib/formato';
+import { useEnLinea } from '@/lib/red';
+import { useSesion } from '@/lib/sesion';
+
+export default function Perfil() {
+  const tema = useTheme();
+  const { usuario, salir } = useSesion();
+  const enLinea = useEnLinea();
+  const { catalogo, actualizadoEn, actualizando } = useCatalogo();
+  const cola = useCola();
+  const [documentos, setDocumentos] = useState({ cantidad: 0, bytes: 0 });
+  const [saliendo, setSaliendo] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setDocumentos(espacioDescargado());
+    }, [])
+  );
+
+  function confirmarSalida() {
+    const pendientes = cola.porEnviar.length;
+
+    Alert.alert(
+      'Cerrar sesión',
+      pendientes > 0
+        ? `Tiene ${pendientes === 1 ? '1 checklist' : `${pendientes} checklists`} sin enviar. Quedarán guardados en este teléfono y se enviarán cuando vuelva a ingresar con su cuenta.`
+        : '¿Desea cerrar su sesión en este teléfono?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Cerrar sesión',
+          style: 'destructive',
+          onPress: async () => {
+            setSaliendo(true);
+            await salir();
+          },
+        },
+      ]
+    );
+  }
+
+  function confirmarBorradoDocumentos() {
+    Alert.alert(
+      'Borrar archivos descargados',
+      'Se liberará el espacio en el teléfono. Podrá volver a descargarlos cuando tenga conexión.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Borrar',
+          style: 'destructive',
+          onPress: () => {
+            borrarDescargados();
+            setDocumentos(espacioDescargado());
+          },
+        },
+      ]
+    );
+  }
+
+  if (!usuario) return null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: tema.background }}>
+      <EncabezadoPestana titulo="Perfil" />
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.lg }}>
+        <Tarjeta>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Espacio.lg }}>
+            <View style={[estilos.avatar, { backgroundColor: tema.primary }]}>
+              <Texto style={{ color: tema.onPrimary, fontFamily: Fuentes.bold, fontSize: 22 }}>{iniciales(usuario.nombre)}</Texto>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Texto variante="destacado">{usuario.nombre}</Texto>
+              <Texto variante="secundario" numberOfLines={1}>
+                {usuario.email}
+              </Texto>
+              {usuario.roles.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                  {usuario.roles.slice(0, 3).map((rol) => (
+                    <Etiqueta key={rol} texto={rol} tono="primary" />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </Tarjeta>
+
+        <View style={{ gap: Espacio.sm }}>
+          <Texto variante="rotulo">Sincronización</Texto>
+          <Tarjeta relleno={0}>
+            <Opcion
+              icono={enLinea ? 'wifi' : 'cloud-offline-outline'}
+              titulo={enLinea ? 'Con conexión' : 'Sin conexión'}
+              detalle={enLinea ? 'Los checklists se envían al terminarlos.' : 'Los checklists se guardan y se envían al recuperar conexión.'}
+            />
+            <Separador />
+            <Opcion
+              icono="cloud-upload-outline"
+              titulo="Checklists por enviar"
+              detalle={
+                cola.porEnviar.length === 0
+                  ? 'Todo enviado'
+                  : `${cola.porEnviar.length} guardado${cola.porEnviar.length === 1 ? '' : 's'} en este teléfono`
+              }
+              accion={
+                cola.porEnviar.some((i) => i.estado === 'pendiente')
+                  ? { titulo: 'Enviar', onPress: () => sincronizar(), cargando: cola.sincronizando, deshabilitado: !enLinea }
+                  : undefined
+              }
+            />
+            <Separador />
+            <Opcion
+              icono="car-sport-outline"
+              titulo="Vehículos y plantillas"
+              detalle={
+                catalogo
+                  ? `${catalogo.vehiculos.length} vehículos · ${catalogo.plantillas.length} plantillas · ${
+                      actualizando ? 'actualizando…' : `actualizado ${haceCuanto(actualizadoEn)}`
+                    }`
+                  : actualizando
+                    ? 'Descargando…'
+                    : 'Se descargan al tener conexión'
+              }
+            />
+          </Tarjeta>
+        </View>
+
+        <View style={{ gap: Espacio.sm }}>
+          <Texto variante="rotulo">Almacenamiento</Texto>
+          <Tarjeta relleno={0}>
+            <Opcion
+              icono="document-text-outline"
+              titulo="Archivos descargados"
+              detalle={
+                documentos.cantidad === 0
+                  ? 'Ninguno. Los documentos y comprobantes se guardan al abrirlos.'
+                  : `${documentos.cantidad} archivo${documentos.cantidad === 1 ? '' : 's'} · ${tamano(documentos.bytes)} · disponibles sin conexión`
+              }
+              accion={documentos.cantidad > 0 ? { titulo: 'Borrar', onPress: confirmarBorradoDocumentos } : undefined}
+            />
+          </Tarjeta>
+        </View>
+
+        <View style={{ gap: Espacio.sm }}>
+          <Texto variante="rotulo">Aplicación</Texto>
+          <Tarjeta relleno={0}>
+            <Opcion icono="server-outline" titulo="Servidor" detalle={obtenerServidor().replace(/^https?:\/\//, '') || 'Sin configurar'} />
+            <Separador />
+            <Opcion icono="information-circle-outline" titulo="Versión" detalle={Constants.expoConfig?.version ?? '—'} />
+          </Tarjeta>
+        </View>
+
+        <Boton titulo="Cerrar sesión" icono="log-out-outline" variante="peligro" onPress={confirmarSalida} cargando={saliendo} ancho />
+      </ScrollView>
+    </View>
+  );
+}
+
+function Opcion({
+  icono,
+  titulo,
+  detalle,
+  accion,
+}: {
+  icono: NombreIcono;
+  titulo: string;
+  detalle: string;
+  accion?: { titulo: string; onPress: () => void; cargando?: boolean; deshabilitado?: boolean };
+}) {
+  const tema = useTheme();
+
+  return (
+    <View style={estilos.opcion}>
+      <Ionicons name={icono} size={22} color={tema.tint} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Texto variante="cuerpoMedio">{titulo}</Texto>
+        <Texto variante="secundario">{detalle}</Texto>
+      </View>
+      {accion ? (
+        <Boton
+          titulo={accion.titulo}
+          variante="secundario"
+          tamano="compacto"
+          onPress={accion.onPress}
+          cargando={accion.cargando}
+          deshabilitado={accion.deshabilitado}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  opcion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Espacio.md,
+    padding: Espacio.lg,
+  },
+});
