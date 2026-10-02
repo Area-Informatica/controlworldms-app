@@ -7,6 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "controlworldms",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "ios": {
       "bundleIdentifier": "cl.worldclassms.control",
       "supportsTablet": false,

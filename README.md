@@ -209,6 +209,38 @@ El identificador de la app (`bundleIdentifier` / `package` en `app.json`) es
 reemplazar el ícono antes del primer build (`npm run iconos`, ver el script).
 El servidor de producción debe usar **https**: iOS y Android bloquean http en apps publicadas.
 
+## Actualizar la app ya instalada
+
+Hay dos formas de hacer llegar un cambio, según qué se tocó:
+
+| Cambio | Cómo se entrega | Comando |
+| --- | --- | --- |
+| Pantallas, textos, lógica, estilos, imágenes (JS/TS) | Sola, al abrir la app (EAS Update) | `npx eas-cli@latest update --channel production -m "qué cambió"` |
+| Ícono, permisos, versión de Expo, una librería con código nativo | Build nuevo, por la tienda | `npx eas-cli@latest build --profile production` |
+
+Con EAS Update el teléfono baja el cambio en segundo plano al abrir la app y lo aplica la
+**siguiente** vez que se abre: un conductor lo ve al segundo arranque, no al primero. Sin
+señal sigue funcionando con la versión que ya tiene.
+
+**La regla que no hay que olvidar:** una actualización solo llega a los builds con la misma
+`version` de `app.json` (`runtimeVersion` usa la política `appVersion`). Cada vez que un
+cambio exija build nuevo, **suba `version`** (1.0.0 → 1.1.0) antes de compilar. Si no, una
+actualización de JS que use código nativo nuevo le llegaría a teléfonos con el build viejo
+y la app se cerraría al abrir.
+
+Cada perfil de `eas.json` escucha su propio canal (`development`, `preview`,
+`production`), así que se puede probar un cambio en `preview` antes de mandarlo a todos.
+
+Configuración inicial, una sola vez y con la cuenta de Expo de la empresa:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init               # crea el proyecto y anota su projectId en app.json
+npx eas-cli@latest update:configure   # anota la URL de actualizaciones en app.json
+```
+
+Las actualizaciones no funcionan en Expo Go ni en `npx expo start`: solo en builds.
+
 ## Siguientes pasos sugeridos
 
 1. Envío en segundo plano con la app cerrada (`expo-background-task`; requiere build propio).
