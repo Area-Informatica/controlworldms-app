@@ -11,7 +11,7 @@ import { Marca } from '@/components/ui/marca';
 import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio, sombra } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { guardarServidor, obtenerServidor, SERVIDOR_POR_DEFECTO } from '@/lib/config';
+import { guardarServidor, obtenerServidor, SERVIDOR_POR_DEFECTO, servidorEditable } from '@/lib/config';
 import { useSesion } from '@/lib/sesion';
 
 export default function Login() {
@@ -169,29 +169,34 @@ export default function Login() {
             ) : null}
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Configurar servidor"
-            hitSlop={12}
-            onPress={() => setEditandoServidor(true)}
-            style={estilos.servidor}>
-            <Ionicons name="server-outline" size={14} color={tema.textMuted} />
-            <Texto variante="secundario" color="tenue" numberOfLines={1}>
-              {servidor ? servidor.replace(/^https?:\/\//, '') : 'Servidor sin configurar'}
-            </Texto>
-          </Pressable>
+          {/* En la app publicada el servidor no se puede cambiar (ver servidorEditable). */}
+          {servidorEditable() ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Configurar servidor"
+              hitSlop={12}
+              onPress={() => setEditandoServidor(true)}
+              style={estilos.servidor}>
+              <Ionicons name="server-outline" size={14} color={tema.textMuted} />
+              <Texto variante="secundario" color="tenue" numberOfLines={1}>
+                {servidor ? servidor.replace(/^https?:\/\//, '') : 'Servidor sin configurar'}
+              </Texto>
+            </Pressable>
+          ) : null}
         </View>
       </ScrollView>
 
-      <ModalServidor
-        visible={editandoServidor}
-        actual={servidor}
-        onCerrar={() => setEditandoServidor(false)}
-        onGuardar={(url) => {
-          setServidor(guardarServidor(url));
-          setEditandoServidor(false);
-        }}
-      />
+      {servidorEditable() ? (
+        <ModalServidor
+          visible={editandoServidor}
+          actual={servidor}
+          onCerrar={() => setEditandoServidor(false)}
+          onGuardar={(url) => {
+            setServidor(guardarServidor(url));
+            setEditandoServidor(false);
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

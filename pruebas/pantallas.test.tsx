@@ -13,6 +13,7 @@ import { LeyendaRespuestas, TarjetaItem } from '@/components/checklist/tarjeta-i
 import { FilaChecklist, FilaPendiente, FilaVehiculo } from '@/components/filas';
 import { almacenCatalogo } from '@/lib/catalogo';
 import { RESPUESTA_VACIA } from '@/lib/checklist';
+import * as config from '@/lib/config';
 import { almacenCola } from '@/lib/cola';
 import { olvidarEscaneo, registrarEscaneo } from '@/lib/escaneo';
 import { obtenerDb } from '@/lib/db';
@@ -113,6 +114,22 @@ describe('ingreso', () => {
 
     expect(await screen.findByText('Ingrese su correo y contraseña.')).toBeTruthy();
     expect(mockIngresar).not.toHaveBeenCalled();
+  });
+
+  test('en desarrollo ofrece cambiar el servidor; en la app publicada no', async () => {
+    const editable = jest.spyOn(config, 'servidorEditable');
+
+    editable.mockReturnValue(true);
+    const desarrollo = await render(<Login />);
+    expect(screen.getByLabelText('Configurar servidor')).toBeTruthy();
+    await desarrollo.unmount();
+
+    editable.mockReturnValue(false);
+    await render(<Login />);
+    expect(screen.queryByLabelText('Configurar servidor')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeTruthy();
+
+    editable.mockRestore();
   });
 });
 

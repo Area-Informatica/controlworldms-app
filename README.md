@@ -53,8 +53,9 @@ Todos los módulos que usa la app vienen incluidos en Expo Go.
 
 - `.env` apunta a producción (`https://controlworldms.cl`); `.env.local` lo sobreescribe en
   desarrollo y no se sube al repositorio.
-- La dirección del servidor también se puede cambiar en el teléfono: pantalla de ingreso →
-  enlace del servidor al pie.
+- En desarrollo la dirección del servidor también se puede cambiar en el teléfono: pantalla
+  de ingreso → enlace del servidor al pie. En la app publicada ese enlace no existe: el
+  servidor es el que se compiló (ver "Seguridad de la sesión").
 - Tras cambiar un `.env`, reiniciar `npx expo start`.
 
 ## Quién ve qué
@@ -89,6 +90,30 @@ checklist**. El primero se limita, el segundo no.
 > Un usuario sin proyectos asignados no ve la documentación de ninguno (aunque sí puede
 > hacer checklists). Para desactivar el filtro, poner `'filtrar_por_proyecto' => false` en
 > `config/vehiculos.php`; no es una variable de entorno, se cambia en el repositorio.
+
+## Seguridad de la sesión
+
+La app es pública y no lleva ningún secreto adentro: todo depende de la cuenta. Con
+personal que rota, esto es lo que protege los datos:
+
+- **Baja de un usuario**: en la web, Administración → Usuarios → botón de desactivar. Deja
+  de poder ingresar a la web y a la app, y se le cierran las sesiones abiertas. No se borra
+  nada de lo que hizo. Desde el mismo listado, el botón del teléfono muestra en qué
+  dispositivos tiene la cuenta abierta y permite cerrarla en uno solo.
+- **Teléfonos sin uso**: tras 60 días sin usar la app, ese teléfono tiene que volver a
+  ingresar (`config/app_movil.php` en el backend). Quien la usa a diario nunca lo nota.
+- **Al terminar la sesión** —por "Cerrar sesión" o porque el servidor la rechazó— la app
+  borra del teléfono el catálogo de vehículos, el historial y los PDF descargados
+  (`src/lib/limpieza.ts`). El siguiente conductor que ingrese en ese teléfono no ve nada
+  del anterior. Se conservan los checklists terminados sin enviar y los borradores, que
+  quedan atados a su usuario.
+- **Servidor fijo**: en la app publicada no se puede cambiar la dirección del servidor,
+  para que nadie pueda desviar a un conductor a un servidor falso y quedarse con su
+  contraseña.
+
+Límite conocido: la app abre sin consultar al servidor para poder trabajar sin señal. Un
+teléfono con la sesión revocada que no se conecta (modo avión) sigue mostrando lo que ya
+tenía descargado hasta que logre hablar con el servidor.
 
 ## Archivos guardados en el teléfono
 

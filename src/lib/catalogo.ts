@@ -1,6 +1,6 @@
 import { crearAlmacen, useAlmacen } from '@/lib/almacen';
 import { api, ApiError } from '@/lib/api';
-import { guardarCache, leerCache } from '@/lib/db';
+import { borrarCache, guardarCache, leerCache } from '@/lib/db';
 import type { Catalogo, Plantilla, Vehiculo } from '@/types';
 
 /**
@@ -48,6 +48,19 @@ export async function cargarCatalogoLocal(): Promise<void> {
 let enCurso: Promise<boolean> | null = null;
 
 /**
+ * Cambia cada vez que se borra el catálogo (cierre de sesión). Una descarga que estaba en
+ * camino cuando se borró trae datos del usuario que salió: al volver no debe guardarlos.
+ */
+let generacion = 0;
+
+/** Al cerrar sesión: el catálogo de un usuario no debe quedar para el siguiente. */
+export async function olvidarCatalogo(): Promise<void> {
+  generacion++;
+  almacenCatalogo.set({ catalogo: null, actualizadoEn: null, iniciando: false, actualizando: false, error: null });
+  await borrarCache(CLAVE).catch(() => {});
+}
+
+/**
  * Descarga el catálogo del servidor. Devuelve false si no se pudo (sin señal): en ese
  * caso se sigue trabajando con lo guardado.
  */
@@ -59,16 +72,23 @@ export function refrescarCatalogo(opciones: { soloSiVencido?: boolean } = {}): P
   }
 
   enCurso ??= (async () => {
+    const pedidaEn = generacion;
+
     almacenCatalogo.set((previo) => ({ ...previo, actualizando: true, error: null }));
 
     try {
       const catalogo = await api<Catalogo>('/catalogo', { espera: 30000 });
+
+      // Se cerró la sesión mientras bajaba: esto es del usuario anterior, se descarta.
+      if (pedidaEn !== generacion) return false;
 
       await guardarCache(CLAVE, catalogo);
       almacenCatalogo.set((previo) => ({ ...previo, catalogo, actualizadoEn: Date.now(), actualizando: false }));
 
       return true;
     } catch (error) {
+      if (pedidaEn !== generacion) return false;
+
       almacenCatalogo.set((previo) => ({
         ...previo,
         actualizando: false,
@@ -86,10 +106,11 @@ export function refrescarCatalogo(opciones: { soloSiVencido?: boolean } = {}): P
 
 /** Vuelve a pedir un solo vehículo (al abrir su ficha) y lo reemplaza en el catálogo guardado. */
 export async function refrescarVehiculo(id: number): Promise<Vehiculo | null> {
+  const pedidaEn = generacion;
   const { vehiculo } = await api<{ vehiculo: Vehiculo }>(`/vehiculos/${id}`);
   const { catalogo } = almacenCatalogo.get();
 
-  if (catalogo) {
+  if (catalogo && pedidaEn === generacion) {
     const existe = catalogo.vehiculos.some((v) => v.id === id);
     const actualizado: Catalogo = {
       ...catalogo,

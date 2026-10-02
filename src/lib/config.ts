@@ -17,10 +17,24 @@ export function normalizarUrl(url: string): string {
 }
 
 /**
- * Servidor en uso: el que se haya configurado en el teléfono (pantalla de ingreso →
- * "Servidor") o, si no hay, el definido al compilar.
+ * Si el teléfono puede apuntar la app a otro servidor.
+ *
+ * Solo en desarrollo (Expo Go, `npx expo start`), para probar contra el computador. En una
+ * app publicada el servidor es el que se compiló: si cualquiera pudiera cambiarlo, bastaría
+ * convencer a un conductor de escribir otra dirección para quedarse con su contraseña.
+ * La excepción es un build sin servidor compilado, que sin esto no tendría cómo funcionar.
+ */
+export function servidorEditable(): boolean {
+  return __DEV__ || SERVIDOR_POR_DEFECTO === '';
+}
+
+/**
+ * Servidor en uso: el definido al compilar o, donde se permite cambiarlo (ver
+ * servidorEditable), el que se haya configurado en la pantalla de ingreso.
  */
 export function obtenerServidor(): string {
+  if (!servidorEditable()) return SERVIDOR_POR_DEFECTO;
+
   try {
     return Storage.getItemSync(CLAVE_SERVIDOR) || SERVIDOR_POR_DEFECTO;
   } catch {
@@ -29,6 +43,8 @@ export function obtenerServidor(): string {
 }
 
 export function guardarServidor(url: string): string {
+  if (!servidorEditable()) return SERVIDOR_POR_DEFECTO;
+
   const normalizada = normalizarUrl(url);
 
   if (!normalizada || normalizada === SERVIDOR_POR_DEFECTO) {

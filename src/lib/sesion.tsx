@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { crearAlmacen, useAlmacen } from '@/lib/almacen';
 import { alExpirarSesion, api, ApiError, definirToken } from '@/lib/api';
+import { borrarDatosDeSesion } from '@/lib/limpieza';
 import type { Usuario } from '@/types';
 
 const CLAVE_TOKEN = 'token';
@@ -26,12 +27,17 @@ type Sesion = {
 
 const Contexto = createContext<Sesion | null>(null);
 
-/** Cierra la sesión en el teléfono: borra el token y el usuario guardados. */
+/**
+ * Cierra la sesión en el teléfono: borra el token, el usuario y lo que se descargó con
+ * ellos (ver borrarDatosDeSesion). Vale tanto para "Cerrar sesión" como para cuando el
+ * servidor rechaza el token.
+ */
 async function olvidar() {
   definirToken(null);
   almacenSesion.set({ usuario: null });
   await SecureStore.deleteItemAsync(CLAVE_TOKEN).catch(() => {});
   await Storage.removeItem(CLAVE_USUARIO).catch(() => {});
+  await borrarDatosDeSesion().catch(() => {});
 }
 
 export function useSesion(): Sesion {
