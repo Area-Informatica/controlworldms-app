@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { useEffect } from "react";
+import { AppState } from "react-native";
 
-import { cargarCatalogoLocal, refrescarCatalogo } from '@/lib/catalogo';
-import { almacenCola, prepararCola, sincronizar } from '@/lib/cola';
-import { escucharRed } from '@/lib/red';
-import { useSesion } from '@/lib/sesion';
+import { cargarCatalogoLocal, refrescarCatalogo } from "@/lib/catalogo";
+import { almacenCola, prepararCola, sincronizar } from "@/lib/cola";
+import { escucharRed } from "@/lib/red";
+import { refrescarUsuario, useSesion } from "@/lib/sesion";
 
 /** Cada cuánto se reintenta enviar mientras la app está abierta y queda algo en la cola. */
 const INTERVALO_REINTENTO_MS = 60000;
@@ -24,6 +24,7 @@ export function useSincronizacion() {
     let vigente = true;
 
     const ponerseAlDia = () => {
+      refrescarUsuario().catch(() => {});
       sincronizar();
       refrescarCatalogo({ soloSiVencido: true });
     };
@@ -33,6 +34,7 @@ export function useSincronizacion() {
       await prepararCola().catch(() => {});
 
       if (vigente) {
+        refrescarUsuario().catch(() => {});
         sincronizar();
         refrescarCatalogo();
       }
@@ -40,12 +42,13 @@ export function useSincronizacion() {
 
     const dejarDeEscucharRed = escucharRed(ponerseAlDia);
 
-    const alCambiarEstado = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') ponerseAlDia();
+    const alCambiarEstado = AppState.addEventListener("change", (estado) => {
+      if (estado === "active") ponerseAlDia();
     });
 
     const reintento = setInterval(() => {
-      if (almacenCola.get().items.some((i) => i.estado === 'pendiente')) sincronizar();
+      if (almacenCola.get().items.some((i) => i.estado === "pendiente"))
+        sincronizar();
     }, INTERVALO_REINTENTO_MS);
 
     return () => {

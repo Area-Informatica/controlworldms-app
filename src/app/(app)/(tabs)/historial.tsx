@@ -1,23 +1,30 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { router } from "expo-router";
+import { useState } from "react";
+import {
+    ActivityIndicator,
+    FlatList,
+    Platform,
+    RefreshControl,
+    ScrollView,
+    View,
+} from "react-native";
 
-import { FilaChecklist, FilaPendiente } from '@/components/filas';
-import { Aviso, Cargando, Chip, EstadoVacio } from '@/components/ui/basicos';
-import { EncabezadoPestana } from '@/components/ui/pantalla';
-import { Texto } from '@/components/ui/texto';
-import { Espacio } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { sincronizar, useCola } from '@/lib/cola';
-import { useHistorial, useRefrescarAlVolver } from '@/lib/historial';
-import { useEnLinea } from '@/lib/red';
-import type { EstadoRegistro } from '@/types';
+import { FilaChecklist, FilaPendiente } from "@/components/filas";
+import { Aviso, Cargando, Chip, EstadoVacio } from "@/components/ui/basicos";
+import { EncabezadoPestana } from "@/components/ui/pantalla";
+import { Texto } from "@/components/ui/texto";
+import { Espacio } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { sincronizar, useCola } from "@/lib/cola";
+import { useHistorial, useRefrescarAlVolver } from "@/lib/historial";
+import { useEnLinea } from "@/lib/red";
+import type { EstadoRegistro } from "@/types";
 
 const FILTROS: { valor: EstadoRegistro | null; texto: string }[] = [
-  { valor: null, texto: 'Todos' },
-  { valor: 'PENDIENTE', texto: 'En revisión' },
-  { valor: 'APROBADO', texto: 'Aprobados' },
-  { valor: 'RECHAZADO', texto: 'Rechazados' },
+  { valor: null, texto: "Todos" },
+  { valor: "PENDIENTE", texto: "En revisión" },
+  { valor: "APROBADO", texto: "Aprobados" },
+  { valor: "RECHAZADO", texto: "Rechazados" },
 ];
 
 export default function HistorialPestana() {
@@ -30,22 +37,43 @@ export default function HistorialPestana() {
   useRefrescarAlVolver(historial.refrescar);
 
   // Un checklist recién enviado ya viene en la lista del servidor: no se muestra dos veces.
-  const enServidor = new Set(historial.registros.map((r) => r.client_uuid).filter(Boolean));
-  const locales = filtro === null ? cola.porEnviar.filter((i) => !enServidor.has(i.uuid)) : [];
+  const enServidor = new Set(
+    historial.registros.map((r) => r.client_uuid).filter(Boolean),
+  );
+  const locales =
+    filtro === null
+      ? cola.porEnviar.filter((i) => !enServidor.has(i.uuid))
+      : [];
   const total = historial.totales?.total ?? 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana
         titulo="Historial"
-        subtitulo={total > 0 ? (total === 1 ? '1 checklist realizado' : `${total} checklists realizados`) : 'Sus checklists realizados'}>
+        subtitulo={
+          total > 0
+            ? total === 1
+              ? "1 checklist realizado"
+              : `${total} checklists realizados`
+            : "Sus checklists realizados"
+        }
+      >
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -Espacio.lg }}
-          contentContainerStyle={{ paddingHorizontal: Espacio.lg, gap: Espacio.sm }}>
+          contentContainerStyle={{
+            paddingHorizontal: Espacio.lg,
+            gap: Espacio.sm,
+          }}
+        >
           {FILTROS.map((f) => (
-            <Chip key={f.texto} texto={f.texto} activo={filtro === f.valor} onPress={() => setFiltro(f.valor)} />
+            <Chip
+              key={f.texto}
+              texto={f.texto}
+              activo={filtro === f.valor}
+              onPress={() => setFiltro(f.valor)}
+            />
           ))}
         </ScrollView>
       </EncabezadoPestana>
@@ -56,11 +84,16 @@ export default function HistorialPestana() {
         <FlatList
           data={historial.registros}
           keyExtractor={(r) => String(r.id)}
-          contentContainerStyle={{ paddingHorizontal: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md, flexGrow: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: Espacio.lg,
+            paddingBottom: Espacio.xxxl,
+            gap: Espacio.md,
+            flexGrow: 1,
+          }}
           initialNumToRender={8}
           maxToRenderPerBatch={6}
           windowSize={7}
-          removeClippedSubviews={Platform.OS === 'android'}
+          removeClippedSubviews={Platform.OS === "android"}
           refreshControl={
             <RefreshControl
               refreshing={historial.refrescando}
@@ -83,7 +116,14 @@ export default function HistorialPestana() {
               ) : null}
 
               {historial.error ? (
-                <Aviso tono="danger" icono="alert-circle" accion={{ titulo: 'Reintentar', onPress: historial.refrescar }}>
+                <Aviso
+                  tono="danger"
+                  icono="alert-circle"
+                  accion={{
+                    titulo: "Reintentar",
+                    onPress: historial.refrescar,
+                  }}
+                >
                   {historial.error}
                 </Aviso>
               ) : null}
@@ -92,7 +132,13 @@ export default function HistorialPestana() {
                 <View style={{ gap: Espacio.sm }}>
                   <Texto variante="rotulo">En este teléfono</Texto>
                   {locales.map((item) => (
-                    <FilaPendiente key={item.uuid} item={item} onPress={() => router.push(`/checklist/resultado/${item.uuid}`)} />
+                    <FilaPendiente
+                      key={item.uuid}
+                      item={item}
+                      onPress={() =>
+                        router.push(`/checklist/resultado/${item.uuid}`)
+                      }
+                    />
                   ))}
                   {historial.registros.length > 0 ? (
                     <Texto variante="rotulo" style={{ marginTop: Espacio.sm }}>
@@ -107,20 +153,42 @@ export default function HistorialPestana() {
             locales.length === 0 && !historial.error ? (
               <EstadoVacio
                 icono="clipboard-outline"
-                titulo={filtro ? 'Sin checklists en este estado' : 'Aún no hay checklists'}
+                titulo={
+                  filtro
+                    ? "Sin checklists en este estado"
+                    : "Aún no hay checklists"
+                }
                 mensaje={
                   filtro
-                    ? 'Pruebe con otro filtro.'
-                    : 'Realice su primer checklist escaneando el código QR de un vehículo.'
+                    ? "Pruebe con otro filtro."
+                    : "Realice su primer checklist escaneando el código QR de un vehículo."
                 }
                 accion={
-                  filtro ? undefined : { titulo: 'Escanear código QR', icono: 'qr-code-outline', onPress: () => router.push('/escanear') }
+                  filtro
+                    ? undefined
+                    : {
+                        titulo: "Escanear código QR",
+                        icono: "qr-code-outline",
+                        onPress: () => router.push("/escanear"),
+                      }
                 }
               />
-            ) : null
+            ) : undefined
           }
-          ListFooterComponent={historial.cargandoMas ? <ActivityIndicator color={tema.tint} style={{ marginVertical: Espacio.lg }} /> : null}
-          renderItem={({ item }) => <FilaChecklist registro={item} onPress={() => router.push(`/checklist/${item.id}`)} />}
+          ListFooterComponent={
+            historial.cargandoMas ? (
+              <ActivityIndicator
+                color={tema.tint}
+                style={{ marginVertical: Espacio.lg }}
+              />
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <FilaChecklist
+              registro={item}
+              onPress={() => router.push(`/checklist/${item.id}`)}
+            />
+          )}
         />
       )}
     </View>

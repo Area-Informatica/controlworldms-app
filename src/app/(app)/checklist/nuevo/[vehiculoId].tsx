@@ -1,41 +1,84 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Crypto from 'expo-crypto';
-import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { ModalFirma } from '@/components/checklist/modal-firma';
-import { ModalIncidente } from '@/components/checklist/modal-incidente';
-import { LeyendaRespuestas, TarjetaItem } from '@/components/checklist/tarjeta-item';
-import { TarjetaIncidente } from '@/components/incidentes';
-import { Aviso, Cargando, EstadoVacio, Etiqueta, Patente, Tarjeta, TituloSeccion } from '@/components/ui/basicos';
-import { Boton, BotonIcono } from '@/components/ui/boton';
-import { Campo } from '@/components/ui/campo';
-import { Texto } from '@/components/ui/texto';
-import { coloresDeTono, Espacio, Fuentes, Radio, sombra } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { borrarArchivo, borrarCarpeta, guardarFirma } from '@/lib/archivos';
-import { cerrarBorrador, descartarBorrador, guardarBorrador, leerBorrador, type Borrador } from '@/lib/borrador';
-import { plantillasPara, useCatalogo, useVehiculo } from '@/lib/catalogo';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Crypto from "expo-crypto";
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  armarCarga,
-  calcularResumen,
-  errorKilometraje,
-  estaRespondido,
-  RESPUESTA_VACIA,
-  respuestaDe,
-  tieneAvance,
-} from '@/lib/checklist';
-import { encolar, sincronizar } from '@/lib/cola';
-import { olvidarEscaneo, useEscaneoVigente, useVehiculoEscaneado } from '@/lib/escaneo';
-import { fechaCorta, km } from '@/lib/formato';
-import { capturarFoto } from '@/lib/fotos';
-import { useSesion } from '@/lib/sesion';
-import { descripcionVehiculo, ETIQUETA_SEVERIDAD, TONO_SEVERIDAD } from '@/lib/vehiculos';
-import type { DocumentoVehiculo, IncidenteNuevo, ItemPlantilla, Respuesta } from '@/types';
+    Alert,
+    FlatList,
+    Platform,
+    Pressable,
+    StyleSheet,
+    View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ModalFirma } from "@/components/checklist/modal-firma";
+import { ModalIncidente } from "@/components/checklist/modal-incidente";
+import {
+    LeyendaRespuestas,
+    TarjetaItem,
+} from "@/components/checklist/tarjeta-item";
+import { TarjetaIncidente } from "@/components/incidentes";
+import {
+    Aviso,
+    Cargando,
+    EstadoVacio,
+    Etiqueta,
+    Patente,
+    Tarjeta,
+    TituloSeccion,
+} from "@/components/ui/basicos";
+import { Boton, BotonIcono } from "@/components/ui/boton";
+import { Campo } from "@/components/ui/campo";
+import { Texto } from "@/components/ui/texto";
+import {
+    coloresDeTono,
+    Espacio,
+    Fuentes,
+    Radio,
+    sombra,
+} from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { borrarArchivo, borrarCarpeta, guardarFirma } from "@/lib/archivos";
+import {
+    cerrarBorrador,
+    descartarBorrador,
+    guardarBorrador,
+    leerBorrador,
+    type Borrador,
+} from "@/lib/borrador";
+import { plantillasPara, useCatalogo, useVehiculo } from "@/lib/catalogo";
+import {
+    armarCarga,
+    calcularResumen,
+    errorKilometraje,
+    estaRespondido,
+    RESPUESTA_VACIA,
+    respuestaDe,
+    tieneAvance,
+} from "@/lib/checklist";
+import { encolar, sincronizar } from "@/lib/cola";
+import {
+    olvidarEscaneo,
+    useEscaneoVigente,
+    useVehiculoEscaneado,
+} from "@/lib/escaneo";
+import { fechaCorta, km } from "@/lib/formato";
+import { capturarFoto } from "@/lib/fotos";
+import { useSesion } from "@/lib/sesion";
+import {
+    descripcionVehiculo,
+    ETIQUETA_SEVERIDAD,
+    TONO_SEVERIDAD,
+} from "@/lib/vehiculos";
+import type {
+    DocumentoVehiculo,
+    IncidenteNuevo,
+    ItemPlantilla,
+    Respuesta,
+} from "@/types";
 
 /**
  * Cada incidente lleva una foto y el servidor acepta un número limitado de archivos por
@@ -47,7 +90,9 @@ export default function NuevoChecklist() {
   const tema = useTheme();
   const insets = useSafeAreaInsets();
   const { usuario } = useSesion();
-  const vehiculoId = Number(useLocalSearchParams<{ vehiculoId: string }>().vehiculoId);
+  const vehiculoId = Number(
+    useLocalSearchParams<{ vehiculoId: string }>().vehiculoId,
+  );
   const { catalogo, iniciando } = useCatalogo();
   const escaneado = useEscaneoVigente(vehiculoId);
   const delCatalogo = useVehiculo(vehiculoId);
@@ -61,7 +106,7 @@ export default function NuevoChecklist() {
   const [revisando, setRevisando] = useState(false);
   const [verAbiertos, setVerAbiertos] = useState(false);
   /** Incidente en edición: su posición, 'nuevo', o null con el formulario cerrado. */
-  const [editando, setEditando] = useState<number | 'nuevo' | null>(null);
+  const [editando, setEditando] = useState<number | "nuevo" | null>(null);
   const [firmando, setFirmando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [fotoEnCurso, setFotoEnCurso] = useState<number | null>(null);
@@ -74,7 +119,10 @@ export default function NuevoChecklist() {
 
   const usuarioId = usuario?.id ?? null;
   const hayVehiculo = vehiculo !== null;
-  const plantillas = useMemo(() => plantillasPara(catalogo, vehiculo), [catalogo, vehiculo]);
+  const plantillas = useMemo(
+    () => plantillasPara(catalogo, vehiculo),
+    [catalogo, vehiculo],
+  );
   const unicaPlantilla = plantillas.length === 1 ? plantillas[0].id : null;
 
   /* ---------- inicio: retomar un borrador o empezar uno nuevo ---------- */
@@ -87,7 +135,7 @@ export default function NuevoChecklist() {
     const nuevo = (): Borrador => ({
       uuid: Crypto.randomUUID(),
       plantillaId: unicaPlantilla,
-      kilometraje: '',
+      kilometraje: "",
       respuestas: {},
       incidentes: [],
       iniciadoEn: new Date().toISOString(),
@@ -99,25 +147,29 @@ export default function NuevoChecklist() {
       iniciado.current = true;
 
       if (!previo || !tieneAvance(previo)) {
-        setBorrador(previo ? { ...previo, plantillaId: previo.plantillaId ?? unicaPlantilla } : nuevo());
+        setBorrador(
+          previo
+            ? { ...previo, plantillaId: previo.plantillaId ?? unicaPlantilla }
+            : nuevo(),
+        );
         return;
       }
 
       Alert.alert(
-        'Checklist sin terminar',
+        "Checklist sin terminar",
         `Tiene un checklist a medias para este vehículo, iniciado el ${fechaCorta(previo.iniciadoEn)}.`,
         [
           {
-            text: 'Empezar de nuevo',
-            style: 'destructive',
+            text: "Empezar de nuevo",
+            style: "destructive",
             onPress: () => {
               borrarCarpeta(previo.uuid);
               setBorrador(nuevo());
             },
           },
-          { text: 'Continuar', onPress: () => setBorrador(previo) },
+          { text: "Continuar", onPress: () => setBorrador(previo) },
         ],
-        { cancelable: false }
+        { cancelable: false },
       );
     });
 
@@ -132,7 +184,8 @@ export default function NuevoChecklist() {
     if (!borrador || !usuarioId) return;
 
     const espera = setTimeout(() => {
-      if (!terminado.current) guardarBorrador(usuarioId, vehiculoId, borrador).catch(() => {});
+      if (!terminado.current)
+        guardarBorrador(usuarioId, vehiculoId, borrador).catch(() => {});
     }, 800);
 
     return () => clearTimeout(espera);
@@ -143,16 +196,34 @@ export default function NuevoChecklist() {
   const responder = useCallback((itemId: number, respuesta: Respuesta) => {
     setBorrador((previo) =>
       previo
-        ? { ...previo, respuestas: { ...previo.respuestas, [itemId]: { ...(previo.respuestas[itemId] ?? RESPUESTA_VACIA), respuesta } } }
-        : previo
+        ? {
+            ...previo,
+            respuestas: {
+              ...previo.respuestas,
+              [itemId]: {
+                ...(previo.respuestas[itemId] ?? RESPUESTA_VACIA),
+                respuesta,
+              },
+            },
+          }
+        : previo,
     );
   }, []);
 
   const observar = useCallback((itemId: number, observaciones: string) => {
     setBorrador((previo) =>
       previo
-        ? { ...previo, respuestas: { ...previo.respuestas, [itemId]: { ...(previo.respuestas[itemId] ?? RESPUESTA_VACIA), observaciones } } }
-        : previo
+        ? {
+            ...previo,
+            respuestas: {
+              ...previo.respuestas,
+              [itemId]: {
+                ...(previo.respuestas[itemId] ?? RESPUESTA_VACIA),
+                observaciones,
+              },
+            },
+          }
+        : previo,
     );
   }, []);
 
@@ -178,17 +249,24 @@ export default function NuevoChecklist() {
 
             return {
               ...previo,
-              respuestas: { ...previo.respuestas, [item.id]: { ...(previo.respuestas[item.id] ?? RESPUESTA_VACIA), foto: uri, respuesta: 'cumple' } },
+              respuestas: {
+                ...previo.respuestas,
+                [item.id]: {
+                  ...(previo.respuestas[item.id] ?? RESPUESTA_VACIA),
+                  foto: uri,
+                  respuesta: "cumple",
+                },
+              },
             };
           });
         }
       } catch {
-        Alert.alert('No se pudo guardar la foto', 'Intente nuevamente.');
+        Alert.alert("No se pudo guardar la foto", "Intente nuevamente.");
       } finally {
         setFotoEnCurso(null);
       }
     },
-    [borrador?.uuid, fotoEnCurso]
+    [borrador?.uuid, fotoEnCurso],
   );
 
   /* ---------- a partir de aquí ya no hay hooks: se puede cortar la vista ---------- */
@@ -212,7 +290,11 @@ export default function NuevoChecklist() {
         icono="qr-code-outline"
         titulo="Escanee el código QR"
         mensaje="Para realizar el checklist debe leer el código QR pegado en el vehículo."
-        accion={{ titulo: 'Escanear código QR', icono: 'qr-code-outline', onPress: () => router.replace('/escanear') }}
+        accion={{
+          titulo: "Escanear código QR",
+          icono: "qr-code-outline",
+          onPress: () => router.replace("/escanear"),
+        }}
       />
     );
   }
@@ -229,13 +311,19 @@ export default function NuevoChecklist() {
 
   if (!borrador || !usuario) return <Cargando />;
 
-  const plantilla = plantillas.find((p) => p.id === borrador.plantillaId) ?? null;
+  const plantilla =
+    plantillas.find((p) => p.id === borrador.plantillaId) ?? null;
   const items = plantilla?.items ?? [];
-  const respondidos = items.filter((item) => estaRespondido(item, respuestaDe(borrador, item))).length;
+  const respondidos = items.filter((item) =>
+    estaRespondido(item, respuestaDe(borrador, item)),
+  ).length;
   const resumen = calcularResumen(plantilla, borrador, vehiculo);
   const problemaKm = errorKilometraje(borrador.kilometraje);
   const kmIngresado = Number(borrador.kilometraje);
-  const kmMenor = !problemaKm && vehiculo.kilometraje !== null && kmIngresado < vehiculo.kilometraje;
+  const kmMenor =
+    !problemaKm &&
+    vehiculo.kilometraje !== null &&
+    kmIngresado < vehiculo.kilometraje;
   const avance = items.length > 0 ? respondidos / items.length : 0;
 
   // Documentos del vehículo por tipo: evita recorrer la lista dentro de cada ítem documental.
@@ -260,10 +348,14 @@ export default function NuevoChecklist() {
       return;
     }
 
-    Alert.alert('Cambiar plantilla', 'Se perderán las respuestas marcadas hasta ahora.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Cambiar', style: 'destructive', onPress: aplicar },
-    ]);
+    Alert.alert(
+      "Cambiar plantilla",
+      "Se perderán las respuestas marcadas hasta ahora.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Cambiar", style: "destructive", onPress: aplicar },
+      ],
+    );
   }
 
   function guardarIncidente(incidente: IncidenteNuevo) {
@@ -271,8 +363,9 @@ export default function NuevoChecklist() {
 
     const incidentes = borrador.incidentes.slice();
 
-    if (typeof editando === 'number') {
-      if (incidentes[editando]?.foto !== incidente.foto) borrarArchivo(incidentes[editando]?.foto);
+    if (typeof editando === "number") {
+      if (incidentes[editando]?.foto !== incidente.foto)
+        borrarArchivo(incidentes[editando]?.foto);
       incidentes[editando] = incidente;
     } else {
       incidentes.push(incidente);
@@ -283,34 +376,41 @@ export default function NuevoChecklist() {
   }
 
   function quitarIncidente(indice: number) {
-    Alert.alert('Quitar incidente', 'Se eliminará de este checklist.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert("Quitar incidente", "Se eliminará de este checklist.", [
+      { text: "Cancelar", style: "cancel" },
       {
-        text: 'Quitar',
-        style: 'destructive',
+        text: "Quitar",
+        style: "destructive",
         onPress: () => {
           if (!borrador) return;
 
           borrarArchivo(borrador.incidentes[indice]?.foto);
-          setBorrador({ ...borrador, incidentes: borrador.incidentes.filter((_, i) => i !== indice) });
+          setBorrador({
+            ...borrador,
+            incidentes: borrador.incidentes.filter((_, i) => i !== indice),
+          });
         },
       },
     ]);
   }
 
   function descartar() {
-    Alert.alert('Descartar checklist', 'Se borrarán las respuestas y fotos de este checklist.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Descartar',
-        style: 'destructive',
-        onPress: async () => {
-          terminado.current = true;
-          await descartarBorrador(usuario!.id, vehiculoId, borrador!.uuid);
-          router.back();
+    Alert.alert(
+      "Descartar checklist",
+      "Se borrarán las respuestas y fotos de este checklist.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Descartar",
+          style: "destructive",
+          onPress: async () => {
+            terminado.current = true;
+            await descartarBorrador(usuario!.id, vehiculoId, borrador!.uuid);
+            router.back();
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
 
   /* ---------- envío ---------- */
@@ -319,25 +419,41 @@ export default function NuevoChecklist() {
     setRevisando(true);
 
     if (!plantilla) {
-      Alert.alert('Falta la plantilla', 'Seleccione la plantilla de checklist que va a realizar.');
+      Alert.alert(
+        "Falta la plantilla",
+        "Seleccione la plantilla de checklist que va a realizar.",
+      );
       lista.current?.scrollToOffset({ offset: 0, animated: true });
       return;
     }
 
     if (problemaKm) {
-      Alert.alert('Falta el kilometraje', problemaKm);
+      Alert.alert("Falta el kilometraje", problemaKm);
       lista.current?.scrollToOffset({ offset: 0, animated: true });
       return;
     }
 
-    const primeroSinResponder = items.findIndex((item) => !estaRespondido(item, respuestaDe(borrador!, item)));
+    const primeroSinResponder = items.findIndex(
+      (item) => !estaRespondido(item, respuestaDe(borrador!, item)),
+    );
 
     if (primeroSinResponder >= 0) {
       const faltan = items.length - respondidos;
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-      Alert.alert('Checklist incompleto', faltan === 1 ? 'Falta 1 ítem por responder.' : `Faltan ${faltan} ítems por responder.`);
-      lista.current?.scrollToIndex({ index: primeroSinResponder, viewPosition: 0.15, animated: true });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
+        () => {},
+      );
+      Alert.alert(
+        "Checklist incompleto",
+        faltan === 1
+          ? "Falta 1 ítem por responder."
+          : `Faltan ${faltan} ítems por responder.`,
+      );
+      lista.current?.scrollToIndex({
+        index: primeroSinResponder,
+        viewPosition: 0.15,
+        animated: true,
+      });
       return;
     }
 
@@ -350,7 +466,12 @@ export default function NuevoChecklist() {
     setGuardando(true);
 
     try {
-      const carga = armarCarga(plantilla, borrador, vehiculo, guardarFirma(firmaTemporal, borrador.uuid));
+      const carga = armarCarga(
+        plantilla,
+        borrador,
+        vehiculo,
+        guardarFirma(firmaTemporal, borrador.uuid),
+      );
 
       terminado.current = true;
 
@@ -367,13 +488,18 @@ export default function NuevoChecklist() {
 
       // No se espera el envío: la pantalla de resultado muestra cómo avanza.
       sincronizar();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {},
+      );
       router.replace(`/checklist/resultado/${borrador.uuid}`);
     } catch (error) {
-      console.warn('No se pudo guardar el checklist en el teléfono', error);
+      console.warn("No se pudo guardar el checklist en el teléfono", error);
       terminado.current = false;
       setGuardando(false);
-      Alert.alert('No se pudo guardar', 'Ocurrió un problema al guardar el checklist en el teléfono. Intente nuevamente.');
+      Alert.alert(
+        "No se pudo guardar",
+        "Ocurrió un problema al guardar el checklist en el teléfono. Intente nuevamente.",
+      );
     }
   }
 
@@ -382,23 +508,40 @@ export default function NuevoChecklist() {
   const cabecera = (
     <View style={{ gap: Espacio.xl, marginBottom: Espacio.md }}>
       <Tarjeta>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Espacio.md }}>
-          <View style={[estilos.iconoVehiculo, { backgroundColor: tema.primarySoft }]}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: Espacio.md,
+          }}
+        >
+          <View
+            style={[
+              estilos.iconoVehiculo,
+              { backgroundColor: tema.primarySoft },
+            ]}
+          >
             <Ionicons name="car-sport" size={24} color={tema.tint} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Patente valor={vehiculo.patente} />
             <Texto variante="secundario" numberOfLines={1}>
-              {[descripcionVehiculo(vehiculo), vehiculo.tipo_vehiculo].filter(Boolean).join(' · ')}
+              {[descripcionVehiculo(vehiculo), vehiculo.tipo_vehiculo]
+                .filter(Boolean)
+                .join(" · ")}
             </Texto>
           </View>
         </View>
       </Tarjeta>
 
       {fueraDeAlcance ? (
-        <Aviso tono="info" icono="information-circle-outline" titulo="Vehículo de otro proyecto">
-          Puede hacerle el checklist porque escaneó su QR, pero no queda en su lista de
-          vehículos ni puede consultar su documentación.
+        <Aviso
+          tono="info"
+          icono="information-circle-outline"
+          titulo="Vehículo de otro proyecto"
+        >
+          Puede hacerle el checklist porque escaneó su QR, pero no queda en su
+          lista de vehículos ni puede consultar su documentación.
         </Aviso>
       ) : null}
 
@@ -407,7 +550,9 @@ export default function NuevoChecklist() {
         {plantillas.length === 1 ? (
           <Tarjeta>
             <Texto variante="cuerpoMedio">{plantillas[0].nombre}</Texto>
-            <Texto variante="secundario">{plantillas[0].items.length} ítems</Texto>
+            <Texto variante="secundario">
+              {plantillas[0].items.length} ítems
+            </Texto>
           </Tarjeta>
         ) : (
           plantillas.map((p) => {
@@ -423,10 +568,19 @@ export default function NuevoChecklist() {
                   estilos.plantilla,
                   {
                     backgroundColor: activa ? tema.primarySoft : tema.surface,
-                    borderColor: activa ? tema.tint : revisando && !plantilla ? tema.danger : tema.border,
+                    borderColor: activa
+                      ? tema.tint
+                      : revisando && !plantilla
+                        ? tema.danger
+                        : tema.border,
                   },
-                ]}>
-                <Ionicons name={activa ? 'radio-button-on' : 'radio-button-off'} size={22} color={activa ? tema.tint : tema.textMuted} />
+                ]}
+              >
+                <Ionicons
+                  name={activa ? "radio-button-on" : "radio-button-off"}
+                  size={22}
+                  color={activa ? tema.tint : tema.textMuted}
+                />
                 <View style={{ flex: 1 }}>
                   <Texto variante="cuerpoMedio">{p.nombre}</Texto>
                   <Texto variante="secundario">{p.items.length} ítems</Texto>
@@ -444,7 +598,14 @@ export default function NuevoChecklist() {
             rotulo="Kilometraje actual"
             value={borrador.kilometraje}
             onChangeText={(texto) =>
-              setBorrador((previo) => (previo ? { ...previo, kilometraje: texto.replace(/\D/g, '').slice(0, 7) } : previo))
+              setBorrador((previo) =>
+                previo
+                  ? {
+                      ...previo,
+                      kilometraje: texto.replace(/\D/g, "").slice(0, 7),
+                    }
+                  : previo,
+              )
             }
             placeholder="Ej: 125000"
             keyboardType="number-pad"
@@ -458,7 +619,8 @@ export default function NuevoChecklist() {
           {kmMenor ? (
             <View style={{ marginTop: Espacio.md }}>
               <Aviso tono="warning" icono="alert-circle-outline">
-                Es menor que el último kilometraje registrado. Revise que esté bien escrito.
+                Es menor que el último kilometraje registrado. Revise que esté
+                bien escrito.
               </Aviso>
             </View>
           ) : null}
@@ -472,13 +634,21 @@ export default function NuevoChecklist() {
             icono="warning-outline"
             titulo={
               vehiculo.incidentes_pendientes.length === 1
-                ? 'Este vehículo tiene 1 incidente abierto'
+                ? "Este vehículo tiene 1 incidente abierto"
                 : `Este vehículo tiene ${vehiculo.incidentes_pendientes.length} incidentes abiertos`
             }
-            accion={{ titulo: verAbiertos ? 'Ocultar' : 'Ver incidentes', onPress: () => setVerAbiertos((v) => !v) }}>
+            accion={{
+              titulo: verAbiertos ? "Ocultar" : "Ver incidentes",
+              onPress: () => setVerAbiertos((v) => !v),
+            }}
+          >
             Ya están reportados: no es necesario informarlos de nuevo.
           </Aviso>
-          {verAbiertos ? vehiculo.incidentes_pendientes.map((i) => <TarjetaIncidente key={i.id} incidente={i} />) : null}
+          {verAbiertos
+            ? vehiculo.incidentes_pendientes.map((i) => (
+                <TarjetaIncidente key={i.id} incidente={i} />
+              ))
+            : null}
         </View>
       ) : null}
 
@@ -498,7 +668,10 @@ export default function NuevoChecklist() {
   const pie = plantilla ? (
     <View style={{ gap: Espacio.md, marginTop: Espacio.xl }}>
       <TituloSeccion titulo="Incidentes" />
-      <Texto variante="secundario">Si detecta un daño o una falla nueva en el vehículo, repórtelo aquí con una foto.</Texto>
+      <Texto variante="secundario">
+        Si detecta un daño o una falla nueva en el vehículo, repórtelo aquí con
+        una foto.
+      </Texto>
 
       {borrador.incidentes.map((incidente, indice) => {
         const tono = TONO_SEVERIDAD[incidente.severidad];
@@ -508,12 +681,20 @@ export default function NuevoChecklist() {
             key={indice}
             style={[
               estilos.incidente,
-              { backgroundColor: tema.surface, borderColor: tema.border, borderLeftColor: coloresDeTono(tema, tono).texto },
-            ]}>
+              {
+                backgroundColor: tema.surface,
+                borderColor: tema.border,
+                borderLeftColor: coloresDeTono(tema, tono).texto,
+              },
+            ]}
+          >
             {incidente.foto ? (
               <Image
                 source={{ uri: incidente.foto }}
-                style={[estilos.fotoIncidente, { backgroundColor: tema.neutralSoft }]}
+                style={[
+                  estilos.fotoIncidente,
+                  { backgroundColor: tema.neutralSoft },
+                ]}
                 contentFit="cover"
                 // En equipos lentos conviene no mantener la imagen completa en memoria.
                 recyclingKey={incidente.foto}
@@ -521,9 +702,22 @@ export default function NuevoChecklist() {
               />
             ) : null}
             <View style={{ flex: 1, gap: 4 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <Texto variante="cuerpoMedio">{catalogo.catalogos.tipos_incidente[incidente.tipo] ?? incidente.tipo}</Texto>
-                <Etiqueta texto={ETIQUETA_SEVERIDAD[incidente.severidad]} tono={tono} />
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <Texto variante="cuerpoMedio">
+                  {catalogo.catalogos.tipos_incidente[incidente.tipo] ??
+                    incidente.tipo}
+                </Texto>
+                <Etiqueta
+                  texto={ETIQUETA_SEVERIDAD[incidente.severidad]}
+                  tono={tono}
+                />
               </View>
               <Texto variante="secundario" numberOfLines={2}>
                 {incidente.descripcion}
@@ -535,15 +729,33 @@ export default function NuevoChecklist() {
               ) : null}
             </View>
             <View>
-              <BotonIcono icono="create-outline" etiqueta="Editar incidente" color={tema.tint} tamano={40} onPress={() => setEditando(indice)} />
-              <BotonIcono icono="trash-outline" etiqueta="Quitar incidente" color={tema.danger} tamano={40} onPress={() => quitarIncidente(indice)} />
+              <BotonIcono
+                icono="create-outline"
+                etiqueta="Editar incidente"
+                color={tema.tint}
+                tamano={40}
+                onPress={() => setEditando(indice)}
+              />
+              <BotonIcono
+                icono="trash-outline"
+                etiqueta="Quitar incidente"
+                color={tema.danger}
+                tamano={40}
+                onPress={() => quitarIncidente(indice)}
+              />
             </View>
           </View>
         );
       })}
 
       {borrador.incidentes.length < MAXIMO_INCIDENTES ? (
-        <Boton titulo="Reportar incidente" icono="add-circle-outline" variante="secundario" onPress={() => setEditando('nuevo')} ancho />
+        <Boton
+          titulo="Reportar incidente"
+          icono="add-circle-outline"
+          variante="secundario"
+          onPress={() => setEditando("nuevo")}
+          ancho
+        />
       ) : (
         <Texto variante="secundario" color="tenue">
           Se alcanzó el máximo de {MAXIMO_INCIDENTES} incidentes por checklist.
@@ -557,7 +769,12 @@ export default function NuevoChecklist() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <BotonIcono icono="trash-outline" etiqueta="Descartar checklist" color={tema.danger} onPress={descartar} />
+            <BotonIcono
+              icono="trash-outline"
+              etiqueta="Descartar checklist"
+              color={tema.danger}
+              onPress={descartar}
+            />
           ),
         }}
       />
@@ -566,7 +783,11 @@ export default function NuevoChecklist() {
         ref={lista}
         data={items}
         keyExtractor={claveItem}
-        contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.sm }}
+        contentContainerStyle={{
+          padding: Espacio.lg,
+          paddingBottom: Espacio.xxxl,
+          gap: Espacio.sm,
+        }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
@@ -576,13 +797,24 @@ export default function NuevoChecklist() {
         maxToRenderPerBatch={5}
         updateCellsBatchingPeriod={60}
         windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        removeClippedSubviews={Platform.OS === "android"}
         ListHeaderComponent={cabecera}
-        ListFooterComponent={pie}
+        ListFooterComponent={pie ?? undefined}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           // El ítem aún no se dibuja: se avanza por estimación y luego se afina.
-          lista.current?.scrollToOffset({ offset: averageItemLength * index, animated: true });
-          setTimeout(() => lista.current?.scrollToIndex({ index, viewPosition: 0.15, animated: true }), 300);
+          lista.current?.scrollToOffset({
+            offset: averageItemLength * index,
+            animated: true,
+          });
+          setTimeout(
+            () =>
+              lista.current?.scrollToIndex({
+                index,
+                viewPosition: 0.15,
+                animated: true,
+              }),
+            300,
+          );
         }}
         renderItem={({ item, index }) => {
           const respuesta = respuestaDe(borrador, item);
@@ -592,7 +824,11 @@ export default function NuevoChecklist() {
               numero={index + 1}
               item={item}
               respuesta={respuesta}
-              documento={item.tipo_documento_id ? (documentosPorTipo.get(item.tipo_documento_id) ?? null) : null}
+              documento={
+                item.tipo_documento_id
+                  ? (documentosPorTipo.get(item.tipo_documento_id) ?? null)
+                  : null
+              }
               falta={revisando && !estaRespondido(item, respuesta)}
               procesandoFoto={fotoEnCurso === item.id}
               onResponder={responder}
@@ -606,32 +842,47 @@ export default function NuevoChecklist() {
       <View
         style={[
           estilos.barra,
-          { backgroundColor: tema.surface, borderTopColor: tema.border, paddingBottom: insets.bottom + Espacio.md },
+          {
+            backgroundColor: tema.surface,
+            borderTopColor: tema.border,
+            paddingBottom: insets.bottom + Espacio.md,
+          },
           sombra(tema, 2),
-        ]}>
+        ]}
+      >
         <View style={{ flex: 1, gap: 6 }}>
           <Texto variante="secundarioMedio">
-            {plantilla ? `${respondidos} de ${items.length} ítems` : 'Sin plantilla'}
+            {plantilla
+              ? `${respondidos} de ${items.length} ítems`
+              : "Sin plantilla"}
           </Texto>
           <View style={[estilos.progreso, { backgroundColor: tema.border }]}>
             <View
               style={{
                 width: `${Math.round(avance * 100)}%`,
-                height: '100%',
+                height: "100%",
                 borderRadius: Radio.pill,
                 backgroundColor: avance === 1 ? tema.success : tema.primary,
               }}
             />
           </View>
         </View>
-        <Boton titulo="Firmar y enviar" icono="create-outline" onPress={revisarYFirmar} />
+        <Boton
+          titulo="Firmar y enviar"
+          icono="create-outline"
+          onPress={revisarYFirmar}
+        />
       </View>
 
       {/* Los modales solo se montan cuando se usan: en equipos lentos abrir la pantalla es más rápido. */}
       {editando !== null ? (
         <ModalIncidente
           visible
-          inicial={typeof editando === 'number' ? (borrador.incidentes[editando] ?? null) : null}
+          inicial={
+            typeof editando === "number"
+              ? (borrador.incidentes[editando] ?? null)
+              : null
+          }
           catalogos={catalogo.catalogos}
           uuid={borrador.uuid}
           onGuardar={guardarIncidente}
@@ -662,20 +913,20 @@ const estilos = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   plantilla: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Espacio.md,
     padding: Espacio.lg,
     borderRadius: Radio.md,
     borderWidth: 1.5,
   },
   incidente: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Espacio.md,
     padding: Espacio.md,
     borderRadius: Radio.md,
@@ -688,8 +939,8 @@ const estilos = StyleSheet.create({
     borderRadius: Radio.sm,
   },
   barra: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Espacio.lg,
     paddingTop: Espacio.md,
     paddingHorizontal: Espacio.lg,
@@ -698,6 +949,6 @@ const estilos = StyleSheet.create({
   progreso: {
     height: 6,
     borderRadius: Radio.pill,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
 });

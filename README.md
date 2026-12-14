@@ -1,11 +1,15 @@
 # Control WorldMS — app móvil
 
-App para Android e iOS (Expo SDK 57, React Native) de la plataforma **Control WorldMS**.
+App para Android e iOS (Expo SDK 58, React Native) de la plataforma **Control WorldMS**.
 Comparte backend, usuarios y datos con la web (`../controlworldms`): un checklist hecho en
 la app aparece en la web igual que uno hecho en el navegador.
 
 ## Qué hace hoy
 
+- **Inicio modular**: accesos a los módulos habilitados para la cuenta; Perfil, conexión
+  y almacenamiento son áreas generales. Vehículos e historial están dentro de Checklist.
+- **Cámaras**: grupos activos asignados al usuario, búsqueda por grupo, cámara o ubicación
+  y visor en vivo para Imou y cámaras IP mediante MediaMTX. Requiere conexión.
 - **Ingreso** con el mismo correo y contraseña de la web (incluye verificación en dos pasos).
 - **Vehículos**: listado y búsqueda por patente, para **consultar** la documentación.
 - **Documentación a mano**: estado de cada documento (vigente, por vencer, vencido, faltante)
@@ -59,6 +63,28 @@ Todos los módulos que usa la app vienen incluidos en Expo Go.
 - Tras cambiar un `.env`, reiniciar `npx expo start`.
 
 ## Quién ve qué
+
+### Módulos y cámaras
+
+`/login` y `/me` agregan `usuario.modulos` sin modificar los campos existentes de `v1`.
+Checklist conserva el acceso actual para todos los usuarios autenticados. Cámaras requiere
+el permiso web `camaras.view`; el backend entrega únicamente grupos activos asignados al
+usuario y cámaras activas dentro de ellos, incluso para administradores de grupos.
+La pertenencia al grupo se comprueba nuevamente antes de iniciar cada transmisión.
+
+Para habilitar cámaras, otorgue `camaras.view` y asigne el usuario al grupo desde la web.
+Los permisos se actualizan al abrir la app, volver al primer plano o recuperar conexión.
+Sesiones de una API anterior conservan Checklist, pero no habilitan Cámaras por defecto.
+
+No se guardan cámaras ni tokens de reproducción para uso sin conexión. El visor se cierra
+al salir de la pantalla, perder conexión o pasar la app a segundo plano. Imou utiliza el
+SDK existente de `public/vendor/imou` y un kitToken limitado al dispositivo. Las cámaras
+IP utilizan el visor web de MediaMTX, que debe ser accesible desde el teléfono; en producción
+use HTTPS y configure también la protección de acceso del servicio de video. La autorización
+de la API no reemplaza la seguridad del servidor MediaMTX cuando se conoce una URL de video.
+Es necesario desplegar los cambios de la API en `../controlworldms` junto con esta app.
+
+### Checklist y documentación
 
 Son dos permisos distintos: **ver la documentación** de un vehículo y **hacerle el
 checklist**. El primero se limita, el segundo no.
@@ -175,7 +201,9 @@ src/
     login.tsx
     (app)/
       _layout.tsx           Navegación + arranque de la sincronización
-      (tabs)/               Inicio · Vehículos · Historial · Perfil
+      (tabs)/               Inicio · Checklist · Cámaras · Perfil
+                Vehículos e Historial: accesos dentro de Checklist
+      camara/[id].tsx       Visor en vivo (solo con conexión)
       escanear.tsx          Lector de QR
       vehiculo/[id].tsx     Ficha y documentos
       checklist/nuevo/[vehiculoId].tsx    Formulario
@@ -200,16 +228,18 @@ scripts/generar-iconos.mjs  Ícono y pantalla de carga
 Autenticación con token personal de Sanctum (`Authorization: Bearer …`). Código en
 `controlworldms/app/Http/Controllers/Api/App` y `app/Services/Vehiculos`.
 
-| Método | Ruta                                        | Uso                                           |
-| ------ | ------------------------------------------- | --------------------------------------------- |
-| POST   | `/login`                                    | Entrega el token                              |
-| GET    | `/me` · POST `/logout`                      | Usuario actual · revoca el token              |
-| GET    | `/catalogo`                                 | Todo lo necesario para trabajar sin conexión  |
-| GET    | `/vehiculos/{id}`                           | Un vehículo al día                            |
-| GET    | `/vehiculos/{id}/documentos/{doc}/archivo`  | PDF del documento                             |
-| GET    | `/checklists`                               | Historial propio (paginado, filtro por estado)|
-| POST   | `/checklists`                               | Crea un checklist (multipart, idempotente)    |
-| GET    | `/checklists/{id}` · `/checklists/{id}/pdf` | Detalle · PDF                                 |
+| Método | Ruta                                        | Uso                                            |
+| ------ | ------------------------------------------- | ---------------------------------------------- |
+| POST   | `/login`                                    | Entrega el token                               |
+| GET    | `/me` · POST `/logout`                      | Usuario actual · revoca el token               |
+| GET    | `/camaras/grupos`                           | Grupos y cámaras autorizados                   |
+| POST   | `/camaras/{camara}/transmision`             | Visor MediaMTX o kitToken Imou autorizado      |
+| GET    | `/catalogo`                                 | Todo lo necesario para trabajar sin conexión   |
+| GET    | `/vehiculos/{id}`                           | Un vehículo al día                             |
+| GET    | `/vehiculos/{id}/documentos/{doc}/archivo`  | PDF del documento                              |
+| GET    | `/checklists`                               | Historial propio (paginado, filtro por estado) |
+| POST   | `/checklists`                               | Crea un checklist (multipart, idempotente)     |
+| GET    | `/checklists/{id}` · `/checklists/{id}/pdf` | Detalle · PDF                                  |
 
 ## Verificación
 
@@ -238,10 +268,10 @@ El servidor de producción debe usar **https**: iOS y Android bloquean http en a
 
 Hay dos formas de hacer llegar un cambio, según qué se tocó:
 
-| Cambio | Cómo se entrega | Comando |
-| --- | --- | --- |
-| Pantallas, textos, lógica, estilos, imágenes (JS/TS) | Sola, al abrir la app (EAS Update) | `npx eas-cli@latest update --channel production -m "qué cambió"` |
-| Ícono, permisos, versión de Expo, una librería con código nativo | Build nuevo, por la tienda | `npx eas-cli@latest build --profile production` |
+| Cambio                                                           | Cómo se entrega                    | Comando                                                          |
+| ---------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| Pantallas, textos, lógica, estilos, imágenes (JS/TS)             | Sola, al abrir la app (EAS Update) | `npx eas-cli@latest update --channel production -m "qué cambió"` |
+| Ícono, permisos, versión de Expo, una librería con código nativo | Build nuevo, por la tienda         | `npx eas-cli@latest build --profile production`                  |
 
 Con EAS Update el teléfono baja el cambio en segundo plano al abrir la app y lo aplica la
 **siguiente** vez que se abre: un conductor lo ve al segundo arranque, no al primero. Sin

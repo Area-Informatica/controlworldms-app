@@ -131,7 +131,7 @@ function esUtilizable(archivo: File): boolean {
     if (!archivo.exists || (archivo.size ?? 0) < 5) return false;
 
     const lector = archivo.open();
-    const inicio = lector.readBytes(4);
+    const inicio = lector.readBytesSync(4);
 
     lector.close();
 

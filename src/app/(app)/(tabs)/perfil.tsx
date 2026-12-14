@@ -1,22 +1,23 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import Constants from 'expo-constants';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import Ionicons from "@expo/vector-icons/Ionicons";
+import Constants from "expo-constants";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
-import { Etiqueta, Separador, Tarjeta } from '@/components/ui/basicos';
-import { Boton, type NombreIcono } from '@/components/ui/boton';
-import { EncabezadoPestana } from '@/components/ui/pantalla';
-import { Texto } from '@/components/ui/texto';
-import { Espacio, Fuentes } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { useCatalogo } from '@/lib/catalogo';
-import { sincronizar, useCola } from '@/lib/cola';
-import { obtenerServidor } from '@/lib/config';
-import { borrarDescargados, espacioDescargado } from '@/lib/documentos';
-import { haceCuanto, iniciales, tamano } from '@/lib/formato';
-import { useEnLinea } from '@/lib/red';
-import { useSesion } from '@/lib/sesion';
+import { Etiqueta, Separador, Tarjeta } from "@/components/ui/basicos";
+import { Boton, type NombreIcono } from "@/components/ui/boton";
+import { EncabezadoPestana } from "@/components/ui/pantalla";
+import { Texto } from "@/components/ui/texto";
+import { Espacio, Fuentes } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { useCatalogo } from "@/lib/catalogo";
+import { sincronizar, useCola } from "@/lib/cola";
+import { obtenerServidor } from "@/lib/config";
+import { borrarDescargados, espacioDescargado } from "@/lib/documentos";
+import { haceCuanto, iniciales, tamano } from "@/lib/formato";
+import { puedeAccederModulo } from "@/lib/modulos";
+import { useEnLinea } from "@/lib/red";
+import { useSesion } from "@/lib/sesion";
 
 export default function Perfil() {
   const tema = useTheme();
@@ -30,46 +31,46 @@ export default function Perfil() {
   useFocusEffect(
     useCallback(() => {
       setDocumentos(espacioDescargado());
-    }, [])
+    }, []),
   );
 
   function confirmarSalida() {
     const pendientes = cola.porEnviar.length;
 
     Alert.alert(
-      'Cerrar sesión',
+      "Cerrar sesión",
       pendientes > 0
-        ? `Tiene ${pendientes === 1 ? '1 checklist' : `${pendientes} checklists`} sin enviar. Quedarán guardados en este teléfono y se enviarán cuando vuelva a ingresar con su cuenta.`
-        : '¿Desea cerrar su sesión en este teléfono?',
+        ? `Tiene ${pendientes === 1 ? "1 registro" : `${pendientes} registros`} sin enviar. Quedarán guardados en este teléfono y se enviarán cuando vuelva a ingresar con su cuenta.`
+        : "¿Desea cerrar su sesión en este teléfono?",
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: "Cancelar", style: "cancel" },
         {
-          text: 'Cerrar sesión',
-          style: 'destructive',
+          text: "Cerrar sesión",
+          style: "destructive",
           onPress: async () => {
             setSaliendo(true);
             await salir();
           },
         },
-      ]
+      ],
     );
   }
 
   function confirmarBorradoDocumentos() {
     Alert.alert(
-      'Borrar archivos descargados',
-      'Se liberará el espacio en el teléfono. Podrá volver a descargarlos cuando tenga conexión.',
+      "Borrar archivos descargados",
+      "Se liberará el espacio en el teléfono. Podrá volver a descargarlos cuando tenga conexión.",
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: "Cancelar", style: "cancel" },
         {
-          text: 'Borrar',
-          style: 'destructive',
+          text: "Borrar",
+          style: "destructive",
           onPress: () => {
             borrarDescargados();
             setDocumentos(espacioDescargado());
           },
         },
-      ]
+      ],
     );
   }
 
@@ -79,11 +80,31 @@ export default function Perfil() {
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana titulo="Perfil" />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.lg }}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: Espacio.lg,
+          paddingBottom: Espacio.xxxl,
+          gap: Espacio.lg,
+        }}
+      >
         <Tarjeta>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Espacio.lg }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: Espacio.lg,
+            }}
+          >
             <View style={[estilos.avatar, { backgroundColor: tema.primary }]}>
-              <Texto style={{ color: tema.onPrimary, fontFamily: Fuentes.bold, fontSize: 22 }}>{iniciales(usuario.nombre)}</Texto>
+              <Texto
+                style={{
+                  color: tema.onPrimary,
+                  fontFamily: Fuentes.bold,
+                  fontSize: 22,
+                }}
+              >
+                {iniciales(usuario.nombre)}
+              </Texto>
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Texto variante="destacado">{usuario.nombre}</Texto>
@@ -91,7 +112,14 @@ export default function Perfil() {
                 {usuario.email}
               </Texto>
               {usuario.roles.length > 0 ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: 6,
+                    marginTop: 4,
+                  }}
+                >
                   {usuario.roles.slice(0, 3).map((rol) => (
                     <Etiqueta key={rol} texto={rol} tono="primary" />
                   ))}
@@ -102,44 +130,90 @@ export default function Perfil() {
         </Tarjeta>
 
         <View style={{ gap: Espacio.sm }}>
-          <Texto variante="rotulo">Sincronización</Texto>
+          <Texto variante="rotulo">Conectividad</Texto>
           <Tarjeta relleno={0}>
             <Opcion
-              icono={enLinea ? 'wifi' : 'cloud-offline-outline'}
-              titulo={enLinea ? 'Con conexión' : 'Sin conexión'}
-              detalle={enLinea ? 'Los checklists se envían al terminarlos.' : 'Los checklists se guardan y se envían al recuperar conexión.'}
-            />
-            <Separador />
-            <Opcion
-              icono="cloud-upload-outline"
-              titulo="Checklists por enviar"
+              icono={enLinea ? "wifi" : "cloud-offline-outline"}
+              titulo={enLinea ? "Con conexión" : "Sin conexión"}
               detalle={
-                cola.porEnviar.length === 0
-                  ? 'Todo enviado'
-                  : `${cola.porEnviar.length} guardado${cola.porEnviar.length === 1 ? '' : 's'} en este teléfono`
-              }
-              accion={
-                cola.porEnviar.some((i) => i.estado === 'pendiente')
-                  ? { titulo: 'Enviar', onPress: () => sincronizar(), cargando: cola.sincronizando, deshabilitado: !enLinea }
-                  : undefined
-              }
-            />
-            <Separador />
-            <Opcion
-              icono="car-sport-outline"
-              titulo="Vehículos y plantillas"
-              detalle={
-                catalogo
-                  ? `${catalogo.vehiculos.length} vehículos · ${catalogo.plantillas.length} plantillas · ${
-                      actualizando ? 'actualizando…' : `actualizado ${haceCuanto(actualizadoEn)}`
-                    }`
-                  : actualizando
-                    ? 'Descargando…'
-                    : 'Se descargan al tener conexión'
+                enLinea
+                  ? "Servidor disponible mediante internet."
+                  : "Solo están disponibles los datos guardados en este teléfono."
               }
             />
           </Tarjeta>
         </View>
+
+        <View style={{ gap: Espacio.sm }}>
+          <Texto variante="rotulo">Módulos disponibles</Texto>
+          <Tarjeta relleno={0}>
+            {puedeAccederModulo(usuario, "checklist") ? (
+              <Opcion
+                icono="clipboard-outline"
+                titulo="Checklist"
+                detalle="Vehículos y documentación"
+              />
+            ) : null}
+            {puedeAccederModulo(usuario, "camaras") ? (
+              <Opcion
+                icono="videocam-outline"
+                titulo="Cámaras"
+                detalle="Acceso a sus grupos asignados · requiere conexión"
+              />
+            ) : null}
+            {!puedeAccederModulo(usuario, "checklist") &&
+            !puedeAccederModulo(usuario, "camaras") ? (
+              <Opcion
+                icono="lock-closed-outline"
+                titulo="Sin módulos habilitados"
+                detalle="Su cuenta no tiene acceso a módulos."
+              />
+            ) : null}
+          </Tarjeta>
+        </View>
+
+        {puedeAccederModulo(usuario, "checklist") ? (
+          <View style={{ gap: Espacio.sm }}>
+            <Texto variante="rotulo">Checklist</Texto>
+            <Tarjeta relleno={0}>
+              <Opcion
+                icono="cloud-upload-outline"
+                titulo="Checklists por enviar"
+                detalle={
+                  cola.porEnviar.length === 0
+                    ? "Todo enviado"
+                    : `${cola.porEnviar.length} guardado${cola.porEnviar.length === 1 ? "" : "s"} en este teléfono`
+                }
+                accion={
+                  cola.porEnviar.some((i) => i.estado === "pendiente")
+                    ? {
+                        titulo: "Enviar",
+                        onPress: () => sincronizar(),
+                        cargando: cola.sincronizando,
+                        deshabilitado: !enLinea,
+                      }
+                    : undefined
+                }
+              />
+              <Separador />
+              <Opcion
+                icono="car-sport-outline"
+                titulo="Vehículos y plantillas"
+                detalle={
+                  catalogo
+                    ? `${catalogo.vehiculos.length} vehículos · ${catalogo.plantillas.length} plantillas · ${
+                        actualizando
+                          ? "actualizando…"
+                          : `actualizado ${haceCuanto(actualizadoEn)}`
+                      }`
+                    : actualizando
+                      ? "Descargando…"
+                      : "Se descargan al tener conexión"
+                }
+              />
+            </Tarjeta>
+          </View>
+        ) : null}
 
         <View style={{ gap: Espacio.sm }}>
           <Texto variante="rotulo">Almacenamiento</Texto>
@@ -149,10 +223,14 @@ export default function Perfil() {
               titulo="Archivos descargados"
               detalle={
                 documentos.cantidad === 0
-                  ? 'Ninguno. Los documentos y comprobantes se guardan al abrirlos.'
-                  : `${documentos.cantidad} archivo${documentos.cantidad === 1 ? '' : 's'} · ${tamano(documentos.bytes)} · disponibles sin conexión`
+                  ? "No hay archivos guardados en este teléfono."
+                  : `${documentos.cantidad} archivo${documentos.cantidad === 1 ? "" : "s"} · ${tamano(documentos.bytes)} · disponibles sin conexión`
               }
-              accion={documentos.cantidad > 0 ? { titulo: 'Borrar', onPress: confirmarBorradoDocumentos } : undefined}
+              accion={
+                documentos.cantidad > 0
+                  ? { titulo: "Borrar", onPress: confirmarBorradoDocumentos }
+                  : undefined
+              }
             />
           </Tarjeta>
         </View>
@@ -160,13 +238,31 @@ export default function Perfil() {
         <View style={{ gap: Espacio.sm }}>
           <Texto variante="rotulo">Aplicación</Texto>
           <Tarjeta relleno={0}>
-            <Opcion icono="server-outline" titulo="Servidor" detalle={obtenerServidor().replace(/^https?:\/\//, '') || 'Sin configurar'} />
+            <Opcion
+              icono="server-outline"
+              titulo="Servidor"
+              detalle={
+                obtenerServidor().replace(/^https?:\/\//, "") ||
+                "Sin configurar"
+              }
+            />
             <Separador />
-            <Opcion icono="information-circle-outline" titulo="Versión" detalle={Constants.expoConfig?.version ?? '—'} />
+            <Opcion
+              icono="information-circle-outline"
+              titulo="Versión"
+              detalle={Constants.expoConfig?.version ?? "—"}
+            />
           </Tarjeta>
         </View>
 
-        <Boton titulo="Cerrar sesión" icono="log-out-outline" variante="peligro" onPress={confirmarSalida} cargando={saliendo} ancho />
+        <Boton
+          titulo="Cerrar sesión"
+          icono="log-out-outline"
+          variante="peligro"
+          onPress={confirmarSalida}
+          cargando={saliendo}
+          ancho
+        />
       </ScrollView>
     </View>
   );
@@ -181,7 +277,12 @@ function Opcion({
   icono: NombreIcono;
   titulo: string;
   detalle: string;
-  accion?: { titulo: string; onPress: () => void; cargando?: boolean; deshabilitado?: boolean };
+  accion?: {
+    titulo: string;
+    onPress: () => void;
+    cargando?: boolean;
+    deshabilitado?: boolean;
+  };
 }) {
   const tema = useTheme();
 
@@ -211,12 +312,12 @@ const estilos = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   opcion: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Espacio.md,
     padding: Espacio.lg,
   },

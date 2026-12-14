@@ -9,9 +9,38 @@ export type Usuario = {
   email: string;
   foto_url: string | null;
   roles: string[];
+  modulos?: ("checklist" | "camaras")[];
 };
 
-export type EstadoDocumento = 'activo' | 'por_vencer' | 'vencido' | 'sin_documento';
+export type EstadoDocumento =
+  | "activo"
+  | "por_vencer"
+  | "vencido"
+  | "sin_documento";
+
+export type Camara = {
+  id: number;
+  nombre: string;
+  ubicacion: string | null;
+  tipo: "imou" | "ip_direct";
+};
+
+export type GrupoCamaras = {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  camaras: Camara[];
+};
+
+export type TransmisionCamara =
+  | { tipo: "webrtc"; url: string }
+  | {
+      tipo: "imou";
+      device_id: string;
+      canal: string;
+      kit_token: string;
+      sdk_base_url: string;
+    };
 
 export type DocumentoVehiculo = {
   /** null cuando el perfil documental lo exige y el vehículo todavía no lo tiene. */
@@ -26,7 +55,7 @@ export type DocumentoVehiculo = {
   actualizado_en: string | null;
 };
 
-export type Severidad = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+export type Severidad = "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
 
 export type Incidente = {
   id: number;
@@ -61,7 +90,7 @@ export type Vehiculo = {
   incidentes_pendientes: Incidente[];
 };
 
-export type ClaseItem = 'SI_NO' | 'FOTO' | 'DOCUMENTO';
+export type ClaseItem = "SI_NO" | "FOTO" | "DOCUMENTO";
 
 export type ItemPlantilla = {
   id: number;
@@ -94,12 +123,17 @@ export type Catalogo = {
   };
 };
 
-export type EstadoRegistro = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+export type EstadoRegistro = "PENDIENTE" | "APROBADO" | "RECHAZADO";
 
 export type ChecklistResumen = {
   id: number;
   client_uuid: string | null;
-  vehiculo: { id: number; patente: string | null; marca: string | null; modelo: string | null };
+  vehiculo: {
+    id: number;
+    patente: string | null;
+    marca: string | null;
+    modelo: string | null;
+  };
   plantilla: string | null;
   estado: EstadoRegistro;
   firma_pendiente: boolean;
@@ -145,13 +179,18 @@ export type ChecklistDetalle = ChecklistResumen & {
 export type Historial = {
   data: ChecklistResumen[];
   meta: { pagina: number; ultima_pagina: number; total: number };
-  totales: { total: number; pendientes: number; aprobados: number; rechazados: number };
+  totales: {
+    total: number;
+    pendientes: number;
+    aprobados: number;
+    rechazados: number;
+  };
 };
 
 /* ---------- Checklist en el teléfono (borrador y cola de envío) ---------- */
 
 /** null = todavía sin responder. */
-export type Respuesta = 'cumple' | 'no_cumple' | 'no_aplica' | null;
+export type Respuesta = "cumple" | "no_cumple" | "no_aplica" | null;
 
 export type RespuestaItem = {
   respuesta: Respuesta;
@@ -175,9 +214,20 @@ export type CargaChecklist = {
   checklist_base_id: number;
   kilometraje: number;
   realizado_en: string;
-  detalles: { item_id: number; cumple: boolean; no_aplica: boolean; observaciones: string | null }[];
+  detalles: {
+    item_id: number;
+    cumple: boolean;
+    no_aplica: boolean;
+    observaciones: string | null;
+  }[];
   fotos: { item_id: number; uri: string }[];
-  incidentes: { tipo: string; severidad: Severidad; ubicacion: string | null; descripcion: string; foto: string | null }[];
+  incidentes: {
+    tipo: string;
+    severidad: Severidad;
+    ubicacion: string | null;
+    descripcion: string;
+    foto: string | null;
+  }[];
   firma: string;
 };
 
@@ -190,7 +240,7 @@ export type ResumenLocal = {
   incidentes: number;
 };
 
-export type EstadoEnvio = 'pendiente' | 'enviando' | 'error' | 'enviado';
+export type EstadoEnvio = "pendiente" | "enviando" | "error" | "enviado";
 
 export type ChecklistPendiente = {
   uuid: string;

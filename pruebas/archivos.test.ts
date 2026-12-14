@@ -87,7 +87,7 @@ describe('comprobante de checklist', () => {
     const nuevo = await obtenerPdfChecklist(checklist('2026-10-01T10:00:00Z'));
 
     expect(descargas).toHaveLength(2);
-    expect([...(nuevo.open().readBytes(4) as Uint8Array)]).toEqual([...PDF.slice(0, 4)]);
+    expect([...nuevo.open().readBytesSync(4)]).toEqual([...PDF.slice(0, 4)]);
   });
 
   test('si el servidor responde con un error, no queda un archivo inservible', async () => {
