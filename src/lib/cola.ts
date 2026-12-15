@@ -2,6 +2,7 @@ import { crearAlmacen, useAlmacen } from '@/lib/almacen';
 import { api, ApiError, obtenerToken } from '@/lib/api';
 import { borrarCarpeta, existeArchivo } from '@/lib/archivos';
 import { obtenerDb } from '@/lib/db';
+import { armarFormulario } from '@/lib/formulario-checklist';
 import { almacenSesion } from '@/lib/sesion';
 import type { CargaChecklist, ChecklistPendiente, ChecklistResumen, EstadoEnvio, ResumenLocal } from '@/types';
 
@@ -132,37 +133,6 @@ async function marcar(uuid: string, cambios: Partial<Omit<Fila, 'uuid' | 'carga'
     ...(Object.values(cambios) as (string | number | null)[]),
     uuid
   );
-}
-
-function armarFormulario(carga: CargaChecklist): FormData {
-  const formulario = new FormData();
-
-  formulario.append('client_uuid', carga.client_uuid);
-  formulario.append('vehiculo_id', String(carga.vehiculo_id));
-  formulario.append('checklist_base_id', String(carga.checklist_base_id));
-  formulario.append('kilometraje', String(carga.kilometraje));
-  formulario.append('realizado_en', carga.realizado_en);
-  formulario.append('detalles', JSON.stringify(carga.detalles));
-  formulario.append('incidentes', JSON.stringify(carga.incidentes.map(({ foto, ...resto }) => resto)));
-
-  // En React Native un archivo se adjunta como { uri, name, type }.
-  const adjuntar = (campo: string, uri: string, name: string, type: string) =>
-    formulario.append(campo, { uri, name, type } as unknown as Blob);
-
-  adjuntar('firma', carga.firma, 'firma.png', 'image/png');
-
-  for (const foto of carga.fotos) {
-    adjuntar(`fotos[${foto.item_id}]`, foto.uri, `item-${foto.item_id}.jpg`, 'image/jpeg');
-  }
-
-  carga.incidentes.forEach((incidente, indice) => {
-    if (incidente.foto) adjuntar(`incidentes_fotos[${indice}]`, incidente.foto, `incidente-${indice}.jpg`, 'image/jpeg');
-  });
-
-  // El servidor compara esta cifra con lo que recibió: PHP puede descartar archivos sin avisar.
-  formulario.append('archivos_esperados', String(1 + carga.fotos.length + carga.incidentes.filter((i) => i.foto).length));
-
-  return formulario;
 }
 
 function faltanArchivos(carga: CargaChecklist): boolean {

@@ -1,3 +1,5 @@
+import { fetch as expoFetch } from 'expo/fetch';
+
 import { obtenerServidor, urlApi } from '@/lib/config';
 
 /**
@@ -90,7 +92,7 @@ export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> 
   let respuesta: Response;
 
   try {
-    respuesta = await fetch(url, {
+    respuesta = await (esFormulario ? expoFetch : fetch)(url, {
       method: metodo,
       headers: {
         Accept: 'application/json',
