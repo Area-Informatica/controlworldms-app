@@ -38,6 +38,7 @@ export default function Vehiculos() {
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana
+        bajoBarra
         titulo="Vehículos"
         subtitulo="Consulte la documentación de cada vehículo"
         derecha={

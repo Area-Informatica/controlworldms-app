@@ -49,6 +49,7 @@ export default function HistorialPestana() {
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana
+        bajoBarra
         titulo="Historial"
         subtitulo={
           total > 0

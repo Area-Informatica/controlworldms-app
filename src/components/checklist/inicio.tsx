@@ -382,6 +382,7 @@ const estilos = StyleSheet.create({
   },
   contenido: {
     paddingHorizontal: Espacio.lg,
+    paddingTop: Espacio.lg,
     gap: Espacio.xxl,
   },
   accion: {

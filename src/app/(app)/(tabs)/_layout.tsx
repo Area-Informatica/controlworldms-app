@@ -64,31 +64,6 @@ export default function LayoutTabs() {
             ),
           }}
         />
-        <Tabs.Screen
-          name="vehiculos"
-          options={{ title: "Vehículos", href: null }}
-        />
-        <Tabs.Screen
-          name="historial"
-          options={{
-            title: "Historial",
-            href: null,
-            tabBarIcon: ({ color, focused }) => (
-              <IconoPestana
-                nombre={focused ? "clipboard" : "clipboard-outline"}
-                color={color}
-              />
-            ),
-            // Checklists guardados en el teléfono que todavía no llegan al servidor.
-            tabBarBadge: porEnviar.length || undefined,
-            tabBarBadgeStyle: {
-              backgroundColor: tema.warning,
-              color: "#ffffff",
-              fontFamily: Fuentes.semibold,
-              fontSize: 11,
-            },
-          }}
-        />
       </Tabs.Protected>
       <Tabs.Protected guard={puedeAccederModulo(usuario, "camaras")}>
         <Tabs.Screen

@@ -25,6 +25,8 @@ export default function LayoutApp() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Protected guard={puedeAccederModulo(usuario, "checklist")}>
+        <Stack.Screen name="vehiculos" options={{ title: "Vehículos" }} />
+        <Stack.Screen name="historial" options={{ title: "Historial" }} />
         <Stack.Screen
           name="escanear"
           options={{ headerShown: false, presentation: "fullScreenModal" }}

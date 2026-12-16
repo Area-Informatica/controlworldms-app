@@ -202,7 +202,8 @@ src/
     (app)/
       _layout.tsx           Navegación + arranque de la sincronización
       (tabs)/               Inicio · Checklist · Cámaras · Perfil
-                Vehículos e Historial: accesos dentro de Checklist
+      vehiculos.tsx         Catálogo y búsqueda de vehículos
+      historial.tsx         Historial de checklists propios
       camara/[id].tsx       Visor en vivo (solo con conexión)
       escanear.tsx          Lector de QR
       vehiculo/[id].tsx     Ficha y documentos

@@ -12,12 +12,15 @@ export function EncabezadoPestana({
   subtitulo,
   derecha,
   children,
+  bajoBarra = false,
 }: {
   titulo: string;
   subtitulo?: string;
   derecha?: ReactNode;
   /** Contenido fijo bajo el título (buscador, filtros). */
   children?: ReactNode;
+  /** La barra de navegación ya cubre el área segura superior. */
+  bajoBarra?: boolean;
 }) {
   const tema = useTheme();
   const insets = useSafeAreaInsets();
@@ -25,7 +28,7 @@ export function EncabezadoPestana({
   return (
     <View
       style={{
-        paddingTop: insets.top + Espacio.md,
+        paddingTop: (bajoBarra ? 0 : insets.top) + Espacio.md,
         paddingHorizontal: Espacio.lg,
         paddingBottom: Espacio.md,
         gap: Espacio.md,
