@@ -13,6 +13,21 @@ const mockEquipo = {
   alertas_activas: true, alertas_umbral_pct: 80, ultima_lectura: { sensor_timestamp: '2026-12-16T12:00:00Z', pm1: null, pm25: null, pm4: null, pm10: 1000, tsp_average: null },
   observaciones_count: 0, ultima_observacion: null,
 };
+const alertaHistorica = {
+  id: 1,
+  hora_inicio: '2026-12-16T12:00:00Z',
+  hora_fin: '2026-12-16T13:00:00Z',
+  sent_at: '2026-12-16T13:05:00Z',
+  eficiencia_pct: 55,
+  umbral_pct: 80,
+  prom_mg: 4.5,
+  prom_ug: 4500,
+  max_mg: 6.1,
+  max_at: '2026-12-16T12:47:00Z',
+  lecturas_count: 60,
+  destinatarios_count: 1,
+};
+let mockAlertas: (typeof alertaHistorica)[] = [];
 let mockEnLinea = true;
 let mockId: string | undefined = 'MP-1';
 let mockRoles: string[] = ['MEL'];
@@ -50,7 +65,11 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
         : ruta.endsWith('/historico-total') ? { pm10: 1000 }
           : ruta.endsWith('/availability') ? { uptime_percent: 50, active_minutes: 720, expected_minutes: 1440, blocks: [{ active: true, label: '08:00' }, { active: false, label: '20:00' }] }
             : ruta.endsWith('/observaciones') ? { data: [], page: 1, has_more: false }
-              : ruta.endsWith('/alertas') ? { equipo: { particula_label: 'PM10', linea_base_mg: 10 }, destinatarios: [], alertas: [] }
+              : ruta.endsWith('/alertas') ? {
+                equipo: { particula_label: 'PM10', linea_base_mg: 10 },
+                destinatarios: [{ id: 1, name: 'Persona de prueba', email: 'alertas@example.test' }],
+                alertas: mockAlertas,
+              }
                 : ruta.endsWith('/weekly-report') ? { semana: { inicio: '2026-12-14', fin: '2026-12-20' }, resumen: {}, dias: [] }
                   : ruta.endsWith('/monthly-report') ? { mes: { nombre: 'Diciembre', anio: 2026 }, resumen: {}, dias: [{ fecha: '2026-12-01', label: 'Mar 01/12', conc_mg: 0.5, conc_max_mg: 1.25, mit_pct: 95, uptime_pct: 85 }] }
               : { equipo: mockEquipo, lecturas: [mockEquipo.ultima_lectura], capacidades: { gestionar: true, linea_base: true, ver_camara: false, gestionar_camara: true } };
@@ -58,7 +77,7 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
   },
 }));
 
-beforeEach(() => { mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
+beforeEach(() => { mockAlertas = []; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
 
 test('el listado abre el resumen y el detalle del equipo autorizado', async () => {
   const tablero = await render(<MonitoreoMp />);
@@ -83,6 +102,27 @@ test('el listado abre el resumen y el detalle del equipo autorizado', async () =
   mockEnfocada = true;
   await tablero.rerender(<MonitoreoMp />);
   expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toBeTruthy();
+});
+
+test('el historial permite desplegar las métricas de una alerta sin mostrar destinatarios', async () => {
+  mockAlertas = [alertaHistorica];
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Historial de alertas' }));
+
+  expect(screen.getByText('Alertas mostradas')).toBeTruthy();
+  expect(screen.getByText('60 lecturas')).toBeTruthy();
+  expect(screen.queryByText('Máximo del bloque')).toBeNull();
+  expect(screen.queryByText(/destinatari|alertas@example\.test|Persona de prueba/i)).toBeNull();
+
+  const nombre = /16\/12\/2026/;
+  await fireEvent.press(screen.getByRole('button', { name: nombre, expanded: false }));
+  expect(screen.getByText('Máximo del bloque')).toBeTruthy();
+  expect(screen.getByText('Contexto de cálculo')).toBeTruthy();
+  expect(screen.queryByText(/destinatari|alertas@example\.test|Persona de prueba/i)).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: nombre, expanded: true }));
+  expect(screen.queryByText('Máximo del bloque')).toBeNull();
 });
 
 test('las notas se abren y guardan en el resumen sin salir del tablero', async () => {

@@ -60,6 +60,7 @@ const light = {
   warning: '#b45309',
   warningSoft: '#fffbeb',
   warningBorder: '#fde68a',
+  orange: '#c2410c',
   danger: '#dc2626',
   dangerSoft: '#fef2f2',
   dangerBorder: '#fecaca',
@@ -100,6 +101,7 @@ const dark: Tema = {
   successSoft: 'rgba(16, 185, 129, 0.16)',
   successBorder: 'rgba(52, 211, 153, 0.35)',
   warning: '#fbbf24',
+  orange: '#fb923c',
   warningSoft: 'rgba(245, 158, 11, 0.16)',
   warningBorder: 'rgba(251, 191, 36, 0.35)',
   danger: '#f87171',
@@ -117,6 +119,16 @@ const dark: Tema = {
 };
 
 export const Colors: Record<'light' | 'dark', Tema> = { light, dark };
+
+/** Colores de la consola de Monitoreo MP y de sus series en la web. */
+export const ColoresSalaMp = {
+  light: { fondo: '#eef2f7', panel: '#ffffff', acento: '#0284c7', normal: '#15803d', alerta: '#be123c' },
+  dark: { fondo: '#070d18', panel: '#0e1726', acento: '#38bdf8', normal: '#22c55e', alerta: '#fb4d61' },
+} as const;
+
+export const ColoresParticulasMp = {
+  pm1: '#94a3b8', pm25: '#63b3ed', pm4: '#68d391', pm10: '#3b82f6', tsp_average: '#ef4444',
+} as const;
 
 export type Tono = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 

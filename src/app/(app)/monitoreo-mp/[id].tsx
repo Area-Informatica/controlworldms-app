@@ -51,7 +51,14 @@ export default function DetalleMp() {
 
   return <View style={{ flex: 1, backgroundColor: tema.background }}>
   <Stack.Screen options={{ headerShown: !sala }} />
-  {sala && datos && enLinea ? <SalaControlMp equipo={datos.equipo} unidad={unidad} consulta={personalizado ?? { range: rango }} cambiarUnidad={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollView ref={contenido} style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
+  {sala && datos && enLinea ? <SalaControlMp equipo={datos.equipo} unidad={unidad} consulta={personalizado ?? { range: rango }} cambiarUnidad={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} aplicarConsulta={(consulta) => {
+    if ('range' in consulta) {
+      setRango(consulta.range);
+      setPersonalizado(null);
+    } else {
+      setPersonalizado(consulta);
+    }
+  }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollView ref={contenido} style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
     {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(false)} /> : null}
     {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
     {error && enLinea ? <Aviso tono="danger" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
