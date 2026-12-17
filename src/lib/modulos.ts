@@ -1,6 +1,6 @@
 import type { Usuario } from "@/types";
 
-export type Modulo = "checklist" | "camaras";
+export type Modulo = "checklist" | "camaras" | "monitoreo_mp";
 
 export function puedeAccederModulo(
   usuario: Usuario | null,

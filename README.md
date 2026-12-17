@@ -10,6 +10,8 @@ la app aparece en la web igual que uno hecho en el navegador.
   y almacenamiento son áreas generales. Vehículos e historial están dentro de Checklist.
 - **Cámaras**: grupos activos asignados al usuario, búsqueda por grupo, cámara o ubicación
   y visor en vivo para Imou y cámaras IP mediante MediaMTX. Requiere conexión.
+- **Monitoreo MP**: equipos autorizados, lecturas, mapa, reportes semanales y mensuales,
+  notas y alertas. Requiere conexión y se abre desde Inicio.
 - **Ingreso** con el mismo correo y contraseña de la web (incluye verificación en dos pasos).
 - **Vehículos**: listado y búsqueda por patente, para **consultar** la documentación.
 - **Documentación a mano**: estado de cada documento (vigente, por vencer, vencido, faltante)
@@ -83,6 +85,25 @@ IP utilizan el visor web de MediaMTX, que debe ser accesible desde el teléfono;
 use HTTPS y configure también la protección de acceso del servicio de video. La autorización
 de la API no reemplaza la seguridad del servidor MediaMTX cuando se conoce una URL de video.
 Es necesario desplegar los cambios de la API en `../controlworldms` junto con esta app.
+
+### Monitoreo MP
+
+El módulo se muestra en Inicio si la API informa el permiso `mp.view`; no agrega una
+pestaña inferior. La API del backend aplica `MpEquipo::visiblesPara` y la política del
+equipo a cada solicitud. Para usuarios sin `mp.manage`, se requiere un centro de costo
+de sus proyectos y, cuando existen asignaciones explícitas, también estar asignado al
+equipo. Los permisos de acceso y cámara se comprueban en el servidor.
+La app se limita a las funciones del rol MEL: no ofrece administración de equipos ni
+reporte anual. Las asignaciones de proyectos se consultan en el servidor y pueden cambiar.
+
+La información MP se consulta en línea y no se guarda como lectura actual sin señal.
+El mapa se abre inicialmente y permite seleccionar equipos. Sus tarjetas muestran el
+promedio de una hora y abren un panel con el resumen, las notas, las alertas y el acceso
+al detalle. El detalle incluye una sala de control compacta que se puede ampliar con dos dedos.
+Los informes descargados quedan en la carpeta temporal de la app, que se limpia al cerrar
+sesión.
+La versión móvil no incluye el reporte anual. El backend y la app se deben desplegar
+conjuntamente para habilitar este módulo.
 
 ### Checklist y documentación
 

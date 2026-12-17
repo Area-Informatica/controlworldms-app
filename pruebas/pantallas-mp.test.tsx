@@ -1,0 +1,227 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import DetalleMp from '@/app/(app)/monitoreo-mp/[id]';
+import MonitoreoMp from '@/app/(app)/monitoreo-mp/index';
+import { api } from '@/lib/api';
+import { fechaIsoMp, inicioSemanaMp } from '@/lib/monitoreo-mp';
+
+const mockEquipo = {
+  id: 1, device_id: 'MP-1', nombre: 'Equipo Norte', ubicacion: 'Patio', centro_costo: 'CC-A',
+  faena: 'Faena Norte', numero_serie: 'SN-01',
+  lat: null, lng: null, particula_medida: 'pm10', parametros_visibles: ['pm10'], linea_base: 10,
+  alertas_activas: true, alertas_umbral_pct: 80, ultima_lectura: { sensor_timestamp: '2026-12-16T12:00:00Z', pm1: null, pm25: null, pm4: null, pm10: 1000, tsp_average: null },
+  observaciones_count: 0, ultima_observacion: null,
+};
+let mockEnLinea = true;
+let mockId: string | undefined = 'MP-1';
+let mockRoles: string[] = ['MEL'];
+let mockEnfocada = true;
+const mockConsultar = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => ({ id: mockId }),
+  useIsFocused: () => mockEnfocada,
+  useFocusEffect: () => {},
+}));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+jest.mock('@/components/monitoreo-mp/camara', () => ({ CamaraMp: () => null }));
+jest.mock('@/components/monitoreo-mp/mapa', () => ({ MapaMp: ({ seleccionar, ampliar }: { seleccionar: (id: string) => void; ampliar?: () => void }) => {
+  const React = require('react');
+  const { Pressable, Text } = require('react-native');
+  return React.createElement(React.Fragment, null,
+    React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Marcador Equipo Norte', onPress: () => seleccionar('MP-1') }, React.createElement(Text, null, 'Mapa de equipos')),
+    ampliar ? React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Pantalla completa', onPress: ampliar }, React.createElement(Text, null, 'Pantalla completa')) : null,
+  );
+} }));
+jest.mock('@/components/monitoreo-mp/sala-control', () => ({ SalaControlMp: ({ salir }: { salir: () => void }) => {
+  const React = require('react');
+  const { Pressable, Text } = require('react-native');
+  return React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Salir de sala', onPress: salir }, React.createElement(Text, null, 'Consola de sala de control'));
+} }));
+jest.mock('@/lib/api', () => ({ api: jest.fn(async () => ({ data: {} })) }));
+jest.mock('@/lib/sesion', () => ({ useSesion: () => ({ usuario: { roles: mockRoles } }) }));
+jest.mock('@/hooks/use-consulta-mp', () => ({
+  useConsultaMp: (ruta: string, consulta?: unknown) => {
+    mockConsultar(ruta, consulta);
+    const datos = ruta === '/mp/equipos' ? { equipos: [mockEquipo], puede_crear: true }
+      : ruta.endsWith('/resumen') ? { historial: [mockEquipo.ultima_lectura], promedios: { pm10: 1000, count: 1 }, disponibilidad: { uptime_percent: 90, active_minutes: 54, expected_minutes: 60, blocks: [] } }
+        : ruta.endsWith('/historico-total') ? { pm10: 1000 }
+          : ruta.endsWith('/availability') ? { uptime_percent: 50, active_minutes: 720, expected_minutes: 1440, blocks: [{ active: true, label: '08:00' }, { active: false, label: '20:00' }] }
+            : ruta.endsWith('/observaciones') ? { data: [], page: 1, has_more: false }
+              : ruta.endsWith('/alertas') ? { equipo: { particula_label: 'PM10', linea_base_mg: 10 }, destinatarios: [], alertas: [] }
+                : ruta.endsWith('/weekly-report') ? { semana: { inicio: '2026-12-14', fin: '2026-12-20' }, resumen: {}, dias: [] }
+                  : ruta.endsWith('/monthly-report') ? { mes: { nombre: 'Diciembre', anio: 2026 }, resumen: {}, dias: [{ fecha: '2026-12-01', label: 'Mar 01/12', conc_mg: 0.5, conc_max_mg: 1.25, mit_pct: 95, uptime_pct: 85 }] }
+              : { equipo: mockEquipo, lecturas: [mockEquipo.ultima_lectura], capacidades: { gestionar: true, linea_base: true, ver_camara: false, gestionar_camara: true } };
+    return { datos: mockEnLinea ? datos : null, error: null, cargando: false, enLinea: mockEnLinea, cargar: jest.fn() };
+  },
+}));
+
+beforeEach(() => { mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
+
+test('el listado abre el resumen y el detalle del equipo autorizado', async () => {
+  const tablero = await render(<MonitoreoMp />);
+  expect(screen.getByText('Equipo Norte')).toBeTruthy();
+  expect(screen.getByText('Mapa de equipos')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ver detalle' })).toBeNull();
+  expect(screen.getByText('Promedio 1 h · µg/m³')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Nuevo equipo' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  expect(screen.getByText('Promedio de la última hora')).toBeTruthy();
+  expect(screen.getByRole('adjustable', { name: 'Gráfico de concentración' })).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Disponibilidad en 24 h, 50%. 1 de 2 intervalos con lecturas.' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Historial de alertas' }));
+  expect(screen.getByText('No hay alertas registradas.')).toBeTruthy();
+  expect(screen.queryByText('Promedio de la última hora')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver al resumen' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver detalle' }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/monitoreo-mp/[id]', params: { id: 'MP-1' } });
+  mockEnfocada = false;
+  await tablero.rerender(<MonitoreoMp />);
+  expect(screen.queryByRole('header', { name: 'Resumen del equipo' })).toBeNull();
+  mockEnfocada = true;
+  await tablero.rerender(<MonitoreoMp />);
+  expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toBeTruthy();
+});
+
+test('las notas se abren y guardan en el resumen sin salir del tablero', async () => {
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Notas (0)' }));
+  expect(screen.getByRole('header', { name: 'Notas del equipo' })).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Nueva observación'), 'Nota desde el tablero');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar observación' }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith('/mp/equipos/MP-1/observaciones', { metodo: 'POST', cuerpo: { observacion: 'Nota desde el tablero' } }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver al resumen' }));
+  expect(screen.queryByText('Notas del equipo')).toBeNull();
+  expect(screen.getByText('Promedio de la última hora')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar resumen del equipo' }));
+  expect(screen.getByText('Mapa de equipos')).toBeTruthy();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test('el detalle muestra mediciones y una cabecera de monitoreo sin accesos repetidos', async () => {
+  await render(<DetalleMp />);
+  expect(screen.getByRole('image', { name: 'Eficiencia del rango: 90%' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Mostrar PM10' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Reporte semanal' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Reporte mensual' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Informes PDF' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Configurar equipo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cargar histórico' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /guardar línea base/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /anual/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Observaciones' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Alertas' })).toBeNull();
+  expect(screen.getByText('Hora y fecha')).toBeTruthy();
+  expect(screen.getByText('Último dato')).toBeTruthy();
+});
+
+test('los informes disponibles solo ofrecen descarga', async () => {
+  await render(<DetalleMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Informes PDF' }));
+  expect(screen.getByRole('button', { name: 'Descargar informes' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Enviar por correo' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar informes pdf' }));
+  expect(screen.getByRole('tab', { name: 'Monitoreo en tiempo real', selected: true })).toBeTruthy();
+});
+
+test('el rol de sala de control conserva las opciones de monitoreo y oculta reportes como la web', async () => {
+  mockRoles = ['Sala de Control MP'];
+  await render(<DetalleMp />);
+  expect(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'Reporte semanal' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Reporte mensual' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Informes PDF' })).toBeNull();
+});
+
+test('el marcador selecciona el equipo y el mapa se puede ocultar', async () => {
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Pantalla completa' }));
+  expect(screen.getByRole('header', { name: 'Mapa en pantalla completa' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar mapa en pantalla completa' }));
+  expect(screen.queryByRole('header', { name: 'Mapa en pantalla completa' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Marcador Equipo Norte' }));
+  expect(screen.getByRole('button', { name: 'Ver detalle' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar resumen del equipo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Ocultar mapa' }));
+  expect(screen.queryByText('Mapa de equipos')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Ver mapa' })).toBeTruthy();
+});
+
+test('la sala de control puede abrirse y cerrarse sin perder el detalle', async () => {
+  await render(<DetalleMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sala de control' }));
+  expect(screen.getByText('Consola de sala de control')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Salir de sala' }));
+  expect(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' })).toBeTruthy();
+});
+
+test('la navegación inferior cambia entre monitoreo y los reportes', async () => {
+  await render(<DetalleMp />);
+  expect(screen.getByText('Faena Norte')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+  expect(screen.getByRole('header', { name: /^Semana / })).toBeTruthy();
+  expect(screen.getByText('Faena Norte')).toBeTruthy();
+  expect(screen.getByText('N.º de serie')).toBeTruthy();
+  expect(screen.queryByText('Hora y fecha')).toBeNull();
+  expect(screen.queryByText('Disponibilidad', { exact: true })).toBeNull();
+  expect(screen.getByText('Disponibilidad del equipo')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+  expect(screen.getByRole('button', { name: 'Seleccionar mes' })).toBeTruthy();
+  expect(screen.getByText('Faena Norte')).toBeTruthy();
+  expect(screen.queryByLabelText(/máximo 1,25/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Mostrar máximos diarios' }));
+  expect(screen.getByLabelText(/máximo 1,25 mg\/m³/)).toBeTruthy();
+  expect(screen.queryByText(/Promedio:.*Máximo:/)).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' }));
+  expect(screen.getByText('Eficiencia de supresión')).toBeTruthy();
+});
+
+test('los calendarios consultan la semana y el mes elegidos y el PDF propone ese período', async () => {
+  const hoy = new Date();
+  const lunes = inicioSemanaMp(hoy);
+  const dia = new Date(lunes.getFullYear(), lunes.getMonth(), 1);
+  await render(<DetalleMp />);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Semana anterior' }));
+  const lunesAnterior = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() - 7);
+  expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunesAnterior) });
+  await fireEvent.press(screen.getByRole('button', { name: 'Semana siguiente' }));
+  expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunes) });
+  await fireEvent.press(screen.getByRole('button', { name: 'Seleccionar fecha' }));
+  await fireEvent.press(screen.getByRole('button', { name: dia.toLocaleDateString('es-CL', { dateStyle: 'long' }) }));
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(inicioSemanaMp(dia)) });
+  await fireEvent.press(screen.getByRole('button', { name: 'Hoy' }));
+  expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunes) });
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Seleccionar mes' }));
+  const febrero = new Date(hoy.getFullYear(), 1, 1);
+  await fireEvent.press(screen.getByRole('button', { name: febrero.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }) }));
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/monthly-report', { month: fechaIsoMp(febrero).slice(0, 7) });
+  await fireEvent.press(screen.getByRole('button', { name: 'Informes PDF' }));
+  expect(screen.getByDisplayValue(fechaIsoMp(febrero).slice(0, 7))).toBeTruthy();
+});
+
+test('el rango personalizado se edita en un panel y se aplica solo si es válido', async () => {
+  await render(<DetalleMp />);
+  expect(screen.queryByLabelText('Desde (AAAA-MM-DD HH:mm)')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Personalizado' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Aplicar rango' }));
+  expect(screen.getByText(/fecha final posterior/)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Desde (AAAA-MM-DD HH:mm)'), '2026-12-01 08:00');
+  await fireEvent.changeText(screen.getByLabelText('Hasta (AAAA-MM-DD HH:mm)'), '2026-12-01 20:00');
+  await fireEvent.press(screen.getByRole('button', { name: 'Aplicar rango' }));
+  expect(screen.queryByLabelText('Desde (AAAA-MM-DD HH:mm)')).toBeNull();
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/resumen', {
+    from: new Date(2026, 11, 1, 8).toISOString(), to: new Date(2026, 11, 1, 20).toISOString(),
+  });
+});
+
+test('sin conexión no muestra lecturas guardadas como si fueran actuales', async () => {
+  mockEnLinea = false;
+  await render(<DetalleMp />);
+  expect(screen.getByText('El monitoreo requiere conexión a internet.')).toBeTruthy();
+  expect(screen.queryByText('Equipo Norte')).toBeNull();
+});

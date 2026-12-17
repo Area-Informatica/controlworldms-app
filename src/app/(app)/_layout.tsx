@@ -49,6 +49,10 @@ export default function LayoutApp() {
           options={{ title: "Cámara en vivo" }}
         />
       </Stack.Protected>
+      <Stack.Protected guard={puedeAccederModulo(usuario, "monitoreo_mp")}>
+        <Stack.Screen name="monitoreo-mp/index" options={{ title: "Monitoreo MP" }} />
+        <Stack.Screen name="monitoreo-mp/[id]" options={{ title: "Detalle del equipo" }} />
+      </Stack.Protected>
       <Stack.Screen name="visor" options={{ title: "Documento" }} />
     </Stack>
   );

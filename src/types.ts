@@ -9,8 +9,39 @@ export type Usuario = {
   email: string;
   foto_url: string | null;
   roles: string[];
-  modulos?: ("checklist" | "camaras")[];
+  modulos?: ("checklist" | "camaras" | "monitoreo_mp")[];
 };
+
+export type ParticulaMp = 'pm1' | 'pm25' | 'pm4' | 'pm10' | 'tsp_average';
+export type LecturaMp = Record<ParticulaMp, number | null> & { sensor_timestamp: string | null };
+export type DisponibilidadMp = {
+  uptime_percent: number;
+  active_minutes: number;
+  expected_minutes: number;
+  blocks: { active: boolean; label: string }[];
+  from?: string;
+  to?: string;
+};
+export type EquipoMp = {
+  id: number;
+  device_id: string;
+  nombre: string;
+  ubicacion: string | null;
+  centro_costo: string | null;
+  faena?: string | null;
+  numero_serie?: string | null;
+  lat: number | null;
+  lng: number | null;
+  particula_medida: ParticulaMp;
+  parametros_visibles: ParticulaMp[];
+  linea_base: number;
+  alertas_activas: boolean;
+  alertas_umbral_pct: number | null;
+  ultima_lectura: LecturaMp | null;
+  observaciones_count: number;
+  ultima_observacion: ObservacionMp | null;
+};
+export type ObservacionMp = { id: number; observacion: string; registrada_at: string | null; registrada_por: string };
 
 export type EstadoDocumento =
   | "activo"

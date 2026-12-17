@@ -161,8 +161,16 @@ export default function Perfil() {
                 detalle="Acceso a sus grupos asignados · requiere conexión"
               />
             ) : null}
+            {puedeAccederModulo(usuario, "monitoreo_mp") ? (
+              <Opcion
+                icono="cloud-outline"
+                titulo="Monitoreo MP"
+                detalle="Equipos autorizados · requiere conexión"
+              />
+            ) : null}
             {!puedeAccederModulo(usuario, "checklist") &&
-            !puedeAccederModulo(usuario, "camaras") ? (
+            !puedeAccederModulo(usuario, "camaras") &&
+            !puedeAccederModulo(usuario, "monitoreo_mp") ? (
               <Opcion
                 icono="lock-closed-outline"
                 titulo="Sin módulos habilitados"

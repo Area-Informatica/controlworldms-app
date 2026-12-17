@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { EstadoVacio } from "@/components/ui/basicos";
@@ -18,6 +18,7 @@ export default function Inicio() {
   const enLinea = useEnLinea();
   const checklist = puedeAccederModulo(usuario, "checklist");
   const camaras = puedeAccederModulo(usuario, "camaras");
+  const monitoreo = puedeAccederModulo(usuario, "monitoreo_mp");
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
@@ -101,7 +102,31 @@ export default function Inicio() {
             <Ionicons name="chevron-forward" size={20} color={tema.textMuted} />
           </Pressable>
         ) : null}
-        {!checklist && !camaras ? (
+        {monitoreo ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Abrir Monitoreo MP"
+            onPress={() => router.push("/monitoreo-mp" as Href)}
+            style={({ pressed }) => ({
+              padding: Espacio.lg,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: tema.border,
+              backgroundColor: pressed ? tema.surfaceAlt : tema.surface,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: Espacio.md,
+            })}
+          >
+            <Ionicons name="cloud-outline" size={28} color={tema.tint} />
+            <View style={{ flex: 1, gap: Espacio.xs }}>
+              <Texto variante="destacado">Monitoreo MP</Texto>
+              <Texto variante="secundario">{enLinea ? "Material particulado" : "Requiere conexión"}</Texto>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={tema.textMuted} />
+          </Pressable>
+        ) : null}
+        {!checklist && !camaras && !monitoreo ? (
           <EstadoVacio
             icono="lock-closed-outline"
             titulo="Sin módulos habilitados"

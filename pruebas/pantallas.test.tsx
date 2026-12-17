@@ -147,6 +147,20 @@ beforeEach(() => {
 });
 
 describe("inicio modular y cámaras", () => {
+  test("Monitoreo MP aparece solo para cuentas autorizadas y abre la ruta del módulo", async () => {
+    mockUsuario = { id: 1, nombre: "Usuario", email: "usuario@example.com", foto_url: null, roles: [], modulos: ["monitoreo_mp"] };
+    await render(<Inicio />);
+    await fireEvent.press(screen.getByRole("button", { name: "Abrir Monitoreo MP" }));
+    expect(router.push).toHaveBeenCalledWith("/monitoreo-mp");
+    expect(screen.queryByRole("button", { name: "Abrir Checklist" })).toBeNull();
+  });
+
+  test("Monitoreo MP no aparece cuando falta el permiso", async () => {
+    mockUsuario = { id: 1, nombre: "Usuario", email: "usuario@example.com", foto_url: null, roles: [], modulos: ["checklist"] };
+    await render(<Inicio />);
+    expect(screen.queryByRole("button", { name: "Abrir Monitoreo MP" })).toBeNull();
+  });
+
   test("el inicio de una cuenta de cámaras no muestra accesos vehiculares", async () => {
     mockUsuario = {
       id: 1,
