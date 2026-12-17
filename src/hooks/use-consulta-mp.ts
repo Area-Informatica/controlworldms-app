@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { api } from '@/lib/api';
+import { recursosDemoActivos } from '@/lib/config';
+import { mostrarLecturasDemo } from '@/lib/demo-monitoreo-mp';
 import { useEnLinea } from '@/lib/red';
 
 /** Consulta efímera: no conserva mediciones cuando cambia el permiso o se pierde la señal. */
@@ -24,8 +26,12 @@ export function useConsultaMp<T>(ruta: string, consulta?: Record<string, string 
     }
     setCargando(true);
     try {
-      const respuesta = await api<T>(ruta, { consulta: JSON.parse(consultaSerializada) });
-      if (turno === generacion.current) { setDatos(respuesta); setError(null); }
+      const parametros = JSON.parse(consultaSerializada);
+      const respuesta = await api<T>(ruta, { consulta: parametros });
+      if (turno === generacion.current) {
+        setDatos(recursosDemoActivos() ? mostrarLecturasDemo(ruta, parametros, respuesta) : respuesta);
+        setError(null);
+      }
     } catch (e) {
       if (turno === generacion.current) {
         setDatos(null);

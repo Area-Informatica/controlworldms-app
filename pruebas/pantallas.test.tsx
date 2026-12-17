@@ -250,6 +250,25 @@ describe("inicio modular y cámaras", () => {
       AppState.currentState = estadoAnterior;
     }
   });
+
+  test("la cámara de demostración usa la imagen local de un grupo autorizado", async () => {
+    const estadoAnterior = AppState.currentState;
+    const demo = jest.spyOn(config, "recursosDemoActivos").mockReturnValue(true);
+    AppState.currentState = "active";
+    jest.mocked(api).mockResolvedValueOnce({
+      grupos: [{ camaras: [{ id: 1, nombre: "Acceso" }] }],
+    });
+    try {
+      await render(<CamaraEnVivo />);
+      expect(await screen.findByText("Imagen de demostración")).toBeTruthy();
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(api).toHaveBeenCalledWith("/camaras/grupos");
+      expect(screen.queryByText("Visor conectado")).toBeNull();
+    } finally {
+      demo.mockRestore();
+      AppState.currentState = estadoAnterior;
+    }
+  });
 });
 
 describe("ingreso", () => {

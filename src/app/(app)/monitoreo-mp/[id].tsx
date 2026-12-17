@@ -18,6 +18,7 @@ import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
+import { recursosDemoActivos } from '@/lib/config';
 import { eficienciaMp, estadoConcentracionMp, ETIQUETAS_MP, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import { useSesion } from '@/lib/sesion';
 import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types';
@@ -31,6 +32,7 @@ export default function DetalleMp() {
   const device = typeof id === 'string' ? id : '';
   const ruta = `/mp/equipos/${encodeURIComponent(device)}`;
   const tema = useTheme();
+  const demo = recursosDemoActivos();
   const { usuario } = useSesion();
   const esSalaDeControl = usuario?.roles?.includes('Sala de Control MP') ?? false;
   const insets = useSafeAreaInsets();
@@ -60,12 +62,13 @@ export default function DetalleMp() {
     }
   }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollView ref={contenido} style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
     {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(false)} /> : null}
+    {demo ? <Aviso titulo="Lecturas de demostración" /> : null}
     {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
     {error && enLinea ? <Aviso tono="danger" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
     {cargando && !datos ? <Cargando /> : null}
     {datos && enLinea ? <>
       {seccion === 'monitoreo' ? <>
-        <CabeceraMonitoreoMp equipo={datos.equipo} cargando={cargando} proximaActualizacion={proximaActualizacion} abrirPdf={esSalaDeControl ? undefined : () => setInforme({ tipo: 'semanal', fecha: new Date() })} />
+        <CabeceraMonitoreoMp equipo={datos.equipo} cargando={cargando} proximaActualizacion={proximaActualizacion} abrirPdf={esSalaDeControl || demo ? undefined : () => setInforme({ tipo: 'semanal', fecha: new Date() })} />
         <Boton titulo="Sala de control" variante="secundario" icono="expand-outline" onPress={() => setSala(true)} />
         <MonitoreoEquipo equipo={datos.equipo} lecturas={datos.lecturas} unidad={unidad} cambiarUnidad={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} verCamara={datos.capacidades.ver_camara} rango={rango} setRango={setRango} personalizado={personalizado} setPersonalizado={setPersonalizado} />
       </> : !esSalaDeControl ? (
@@ -75,12 +78,12 @@ export default function DetalleMp() {
           tipo={seccion}
           fechaElegida={fechasReporte[seccion]}
           cambiarFecha={(fecha) => setFechasReporte((actual) => ({ ...actual, [seccion]: fecha }))}
-          abrirPdf={(fecha) => setInforme({ tipo: seccion, fecha })}
+          abrirPdf={demo ? undefined : (fecha) => setInforme({ tipo: seccion, fecha })}
         />
       ) : null}
     </> : null}
   </ScrollView>}
-  {informe && !sala && !esSalaDeControl && enLinea && datos ? (
+  {informe && !sala && !esSalaDeControl && !demo && enLinea && datos ? (
     <PanelMp titulo="Informes PDF" subtitulo={datos.equipo.nombre} cerrar={() => setInforme(null)}>
       <InformesMp device={device} tipoInicial={informe.tipo} fechaInicial={informe.fecha} />
     </PanelMp>

@@ -14,6 +14,7 @@ import { Texto } from '@/components/ui/texto';
 import { Espacio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
+import { recursosDemoActivos } from '@/lib/config';
 import { estadoEquipoMp, ETIQUETAS_MP, filtrarEquiposMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp } from '@/types';
 
@@ -21,6 +22,7 @@ type PanelTablero = { tipo: 'mapa' } | { tipo: 'resumen' | 'alertas' | 'notas'; 
 
 export default function MonitoreoMp() {
   const tema = useTheme();
+  const demo = recursosDemoActivos();
   const enfocada = useIsFocused();
   const { datos, error, cargando, enLinea, cargar } = useConsultaMp<{ equipos: EquipoMp[] }>('/mp/equipos');
   const [busqueda, setBusqueda] = useState('');
@@ -53,6 +55,7 @@ export default function MonitoreoMp() {
         ListHeaderComponent={
           <View style={{ gap: Espacio.md, marginBottom: Espacio.md }}>
             <Texto variante="titulo">Material particulado</Texto>
+            {demo ? <Aviso titulo="Lecturas de demostración" /> : null}
             {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
             {error ? <Aviso tono="danger" titulo="No se pudo actualizar" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
             <Boton titulo={mapaVisible ? 'Ocultar mapa' : 'Ver mapa'} variante="secundario" onPress={() => { setMapaVisible(!mapaVisible); setMapaInteractivo(false); }} />
@@ -79,7 +82,7 @@ export default function MonitoreoMp() {
       ) : enfocada && enLinea && equipoSeleccionado && panel && panel.tipo !== 'mapa' ? (
         <PanelMp
           titulo={panel.tipo === 'resumen' ? 'Resumen del equipo' : panel.tipo === 'notas' ? 'Notas del equipo' : 'Historial de alertas'}
-          subtitulo={equipoSeleccionado.nombre}
+          subtitulo={demo && panel.tipo === 'resumen' ? `${equipoSeleccionado.nombre} · Lecturas de demostración` : equipoSeleccionado.nombre}
           cerrar={cerrarPanel}
           volver={panel.tipo === 'resumen' ? undefined : () => abrirResumen(equipoSeleccionado.device_id)}
         >

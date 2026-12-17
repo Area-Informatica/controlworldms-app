@@ -2,6 +2,7 @@ import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 
+import { CamaraDemostracion } from '@/components/camara-demostracion';
 import { Aviso, Cargando } from '@/components/ui/basicos';
 import { Boton } from '@/components/ui/boton';
 import { Texto } from '@/components/ui/texto';
@@ -9,11 +10,13 @@ import { VisorCamara } from '@/components/visor-camara';
 import { Espacio } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { urlWebCamara } from '@/lib/camaras';
+import { recursosDemoActivos } from '@/lib/config';
 import type { TransmisionCamara } from '@/types';
 
 export function CamaraMp({ device, automatica = false, compacta = false }: { device: string; automatica?: boolean; compacta?: boolean }) {
   const [viendo, setViendo] = useState(false);
   const enfocada = useIsFocused();
+  const demo = recursosDemoActivos();
   useFocusEffect(useCallback(() => {
     if (automatica) setViendo(true);
     return () => setViendo(false);
@@ -23,9 +26,11 @@ export function CamaraMp({ device, automatica = false, compacta = false }: { dev
     return () => cambio.remove();
   }, [automatica, enfocada]);
   return <View style={{ gap: compacta ? Espacio.xs : Espacio.md, flex: compacta ? 1 : undefined }}>
-    {!compacta ? <Texto variante="subtitulo">Cámara en vivo</Texto> : null}
-    {!compacta ? <Boton titulo={viendo ? 'Cerrar cámara' : 'Ver cámara en vivo'} variante="secundario" onPress={() => setViendo(!viendo)} /> : null}
-    {viendo && enfocada ? <TransmisionMp device={device} compacta={compacta} /> : null}
+    {!compacta ? <Texto variante="subtitulo">{demo ? 'Cámara' : 'Cámara en vivo'}</Texto> : null}
+    {!compacta ? <Boton titulo={viendo ? 'Cerrar cámara' : demo ? 'Ver imagen de muestra' : 'Ver cámara en vivo'} variante="secundario" onPress={() => setViendo(!viendo)} /> : null}
+    {viendo && enfocada && (demo ? (
+      <View style={compacta ? { flex: 1 } : { height: 260 }}><CamaraDemostracion /></View>
+    ) : <TransmisionMp device={device} compacta={compacta} />)}
   </View>;
 }
 

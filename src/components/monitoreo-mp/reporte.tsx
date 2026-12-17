@@ -31,7 +31,7 @@ export function ReporteMp({ equipo, tipo, fechaElegida, cambiarFecha, abrirPdf }
   tipo: 'semanal' | 'mensual';
   fechaElegida: Date;
   cambiarFecha: (fecha: Date) => void;
-  abrirPdf: (fecha: Date) => void;
+  abrirPdf?: (fecha: Date) => void;
 }) {
   const tema = useTheme();
   const fecha = inicioPeriodo(tipo, fechaElegida);
@@ -55,7 +55,7 @@ export function ReporteMp({ equipo, tipo, fechaElegida, cambiarFecha, abrirPdf }
 
   return (
     <View style={{ gap: Espacio.md }}>
-      <CabeceraReporteMp equipo={equipo} tipo={tipo} periodo={periodo} abrirPdf={() => abrirPdf(fecha)}>
+      <CabeceraReporteMp equipo={equipo} tipo={tipo} periodo={periodo} abrirPdf={abrirPdf ? () => abrirPdf(fecha) : undefined}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Espacio.xs, backgroundColor: tema.heroDeep, borderRadius: Radio.md, padding: Espacio.xs }}>
           <BotonIcono icono="arrow-back" etiqueta={semanal ? 'Semana anterior' : 'Mes anterior'} color={tema.onPrimary} tamano={TactilMinimo} onPress={() => cambiarFecha(anterior)} />
           <Pressable

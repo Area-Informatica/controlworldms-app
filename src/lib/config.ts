@@ -1,6 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 const CLAVE_SERVIDOR = 'servidor_url';
+const CLAVE_DEMO_RECURSOS = 'demo_recursos';
 
 /** Prefijo de la API móvil en el backend (routes/api.php → app/v1). */
 export const RUTA_API = '/api/app/v1';
@@ -58,4 +59,36 @@ export function guardarServidor(url: string): string {
 
 export function urlApi(ruta: string): string {
   return `${obtenerServidor()}${RUTA_API}${ruta.startsWith('/') ? ruta : `/${ruta}`}`;
+}
+
+function usaServidorLocal(): boolean {
+  try {
+    const host = new URL(obtenerServidor()).hostname;
+    return host === 'localhost' || host === '[::1]'
+      || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+(?:\.\d+){1,2}$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** En desarrollo, una preferencia del teléfono puede sobreescribir el valor de Metro. */
+export function estadoDemoRecursos(): 'activa' | 'inactiva' | 'servidor-externo' {
+  if (!__DEV__) return 'inactiva';
+  if (!usaServidorLocal()) return 'servidor-externo';
+
+  let preferencia: string | null = null;
+  try {
+    preferencia = Storage.getItemSync(CLAVE_DEMO_RECURSOS);
+  } catch {
+    // La configuración de Expo sigue disponible si falla el almacenamiento local.
+  }
+  return (preferencia ?? process.env.EXPO_PUBLIC_DEMO_RECURSOS) === '1' ? 'activa' : 'inactiva';
+}
+
+export function guardarDemoRecursos(activa: boolean): void {
+  if (__DEV__ && usaServidorLocal()) Storage.setItemSync(CLAVE_DEMO_RECURSOS, activa ? '1' : '0');
+}
+
+export function recursosDemoActivos(): boolean {
+  return estadoDemoRecursos() === 'activa';
 }

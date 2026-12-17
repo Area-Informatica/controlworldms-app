@@ -105,6 +105,19 @@ sesión.
 La versión móvil no incluye el reporte anual. El backend y la app se deben desplegar
 conjuntamente para habilitar este módulo.
 
+#### Demostración en desarrollo
+
+Con la app apuntando al Laravel local, ingrese con una cuenta que tenga acceso a los
+equipos y grupos de cámaras que quiere presentar. En Expo Go, active o desactive
+**Perfil → Aplicación → Demostración**. Esta preferencia del teléfono tiene prioridad
+sobre `EXPO_PUBLIC_DEMO_RECURSOS` en `.env.local`, que define el estado inicial.
+Para aplicar un cambio en ese archivo, detenga y vuelva a iniciar Metro.
+
+La app sustituye las lecturas, los gráficos y los reportes MP por datos de muestra y
+abre una imagen local en los visores de cámara.
+El ingreso, los permisos y los listados siguen usando Laravel. La exportación de
+informes PDF se deshabilita durante la demostración para evitar mezclar datos.
+
 ### Checklist y documentación
 
 Son dos permisos distintos: **ver la documentación** de un vehículo y **hacerle el

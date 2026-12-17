@@ -1,5 +1,6 @@
+import { mostrarLecturasDemo } from '@/lib/demo-monitoreo-mp';
 import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, fechaHoraMp, filtrarEquiposMp, valorMp } from '@/lib/monitoreo-mp';
-import type { EquipoMp } from '@/types';
+import type { EquipoMp, LecturaMp } from '@/types';
 
 test('convierte unidades sin confundir ausencia de datos con cero', () => {
   expect(valorMp(null, 'mg/m³')).toBe('—');
@@ -41,4 +42,34 @@ test('el rango manual acepta fechas locales válidas sin corregir fechas inexist
   expect(fechaHoraMp('2026-12-16 08:30')?.getHours()).toBe(8);
   expect(fechaHoraMp('2026-02-30 08:30')).toBeNull();
   expect(fechaHoraMp('16/12/2026')).toBeNull();
+});
+
+test('los ejemplos conservan el equipo y los permisos entregados por Laravel', () => {
+  const ahora = Date.parse('2026-12-17T13:10:00Z');
+  const equipo = { device_id: 'MP-1', ultima_lectura: null, linea_base: 61.5 } as EquipoMp;
+  const permisos = { ver_camara: false };
+  const detalle = { equipo, capacidades: permisos, lecturas: [] as LecturaMp[] };
+  const demo = mostrarLecturasDemo('/mp/equipos/MP-1', {}, detalle, ahora);
+  const listado = mostrarLecturasDemo('/mp/equipos', {}, { equipos: [equipo] }, ahora);
+
+  expect(demo.capacidades).toBe(permisos);
+  expect(demo.lecturas).toHaveLength(20);
+  expect(listado.equipos).toEqual([demo.equipo]);
+  expect(demo.equipo.ultima_lectura).toEqual(demo.lecturas[0]);
+  expect(equipo.ultima_lectura).toBeNull();
+});
+
+test('los ejemplos llenan los gráficos y respetan los rangos seleccionados', () => {
+  const consulta = { from: '2026-12-16T12:00:00Z', to: '2026-12-16T13:00:00Z' };
+  const ahora = Date.parse('2026-12-17T13:10:00Z');
+  const resumen = mostrarLecturasDemo('/mp/equipos/MP-1/resumen', consulta, { historial: [] as LecturaMp[] }, ahora);
+  const fechas = resumen.historial.map((punto) => Date.parse(punto.sensor_timestamp ?? ''));
+  expect(fechas.length).toBeGreaterThan(1);
+  expect(Math.min(...fechas)).toBeGreaterThanOrEqual(Date.parse(consulta.from));
+  expect(Math.max(...fechas)).toBeLessThanOrEqual(Date.parse(consulta.to));
+
+  const mensual = mostrarLecturasDemo('/mp/equipos/MP-1/monthly-report', { month: '2026-12' }, { dias: [] as { conc_mg: number | null }[] }, ahora);
+  expect(mensual.dias).toHaveLength(31);
+  expect(mensual.dias[4].conc_mg).toBeGreaterThan(0);
+  expect(mensual.dias[29].conc_mg).toBeNull();
 });

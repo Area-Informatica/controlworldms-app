@@ -12,7 +12,7 @@ import { Espacio, Fuentes } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { useCatalogo } from "@/lib/catalogo";
 import { sincronizar, useCola } from "@/lib/cola";
-import { obtenerServidor } from "@/lib/config";
+import { estadoDemoRecursos, guardarDemoRecursos, obtenerServidor } from "@/lib/config";
 import { borrarDescargados, espacioDescargado } from "@/lib/documentos";
 import { haceCuanto, iniciales, tamano } from "@/lib/formato";
 import { puedeAccederModulo } from "@/lib/modulos";
@@ -27,12 +27,23 @@ export default function Perfil() {
   const cola = useCola();
   const [documentos, setDocumentos] = useState({ cantidad: 0, bytes: 0 });
   const [saliendo, setSaliendo] = useState(false);
+  const [demo, setDemo] = useState(estadoDemoRecursos);
 
   useFocusEffect(
     useCallback(() => {
       setDocumentos(espacioDescargado());
+      setDemo(estadoDemoRecursos());
     }, []),
   );
+
+  function cambiarDemostracion() {
+    try {
+      guardarDemoRecursos(demo !== "activa");
+      setDemo(estadoDemoRecursos());
+    } catch {
+      Alert.alert("Demostración", "No se pudo guardar la preferencia en este teléfono.");
+    }
+  }
 
   function confirmarSalida() {
     const pendientes = cola.porEnviar.length;
@@ -254,6 +265,24 @@ export default function Perfil() {
                 "Sin configurar"
               }
             />
+            {__DEV__ ? (
+              <>
+                <Separador />
+                <Opcion
+                  icono="flask-outline"
+                  titulo="Demostración"
+                  detalle={
+                    demo === "activa" ? "Activa · lecturas e imagen de muestra."
+                      : demo === "servidor-externo" ? "Seleccione el servidor local en la pantalla de ingreso."
+                        : "Desactivada"
+                  }
+                  accion={demo === "servidor-externo" ? undefined : {
+                    titulo: demo === "activa" ? "Desactivar" : "Activar",
+                    onPress: cambiarDemostracion,
+                  }}
+                />
+              </>
+            ) : null}
             <Separador />
             <Opcion
               icono="information-circle-outline"

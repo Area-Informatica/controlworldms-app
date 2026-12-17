@@ -103,7 +103,7 @@ export function CabeceraReporteMp({ equipo, tipo, periodo, abrirPdf, children }:
   equipo: EquipoMp;
   tipo: 'semanal' | 'mensual';
   periodo: string;
-  abrirPdf: () => void;
+  abrirPdf?: () => void;
   children: ReactNode;
 }) {
   const fecha = equipo.ultima_lectura?.sensor_timestamp;

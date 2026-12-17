@@ -274,6 +274,42 @@ describe("servidor al que apunta la app", () => {
     );
   });
 
+  test("la demostración exige desarrollo, un servidor local y activación explícita", () => {
+    const anterior = process.env.EXPO_PUBLIC_DEMO_RECURSOS;
+    try {
+      process.env.EXPO_PUBLIC_DEMO_RECURSOS = "1";
+      expect(configDe({ servidor: "http://192.168.1.50:8000", desarrollo: true }).recursosDemoActivos()).toBe(true);
+      expect(configDe({ servidor: "https://controlworldms.cl", desarrollo: true }).recursosDemoActivos()).toBe(false);
+      expect(configDe({ servidor: "http://192.168.1.50:8000", desarrollo: false }).recursosDemoActivos()).toBe(false);
+      process.env.EXPO_PUBLIC_DEMO_RECURSOS = "0";
+      expect(configDe({ servidor: "http://192.168.1.50:8000", desarrollo: true }).recursosDemoActivos()).toBe(false);
+    } finally {
+      if (anterior === undefined) delete process.env.EXPO_PUBLIC_DEMO_RECURSOS;
+      else process.env.EXPO_PUBLIC_DEMO_RECURSOS = anterior;
+    }
+  });
+
+  test("la preferencia del teléfono activa la demostración aunque Metro no haya cargado la variable", () => {
+    const anterior = process.env.EXPO_PUBLIC_DEMO_RECURSOS;
+    try {
+      delete process.env.EXPO_PUBLIC_DEMO_RECURSOS;
+      const config = configDe({ servidor: "http://192.168.1.50:8000", desarrollo: true });
+      expect(config.estadoDemoRecursos()).toBe("inactiva");
+      config.guardarDemoRecursos(true);
+      expect(config.recursosDemoActivos()).toBe(true);
+
+      config.guardarServidor("https://controlworldms.cl");
+      expect(config.estadoDemoRecursos()).toBe("servidor-externo");
+      config.guardarServidor("");
+      config.guardarDemoRecursos(false);
+      expect(config.recursosDemoActivos()).toBe(false);
+    } finally {
+      Storage.removeItemSync("demo_recursos");
+      if (anterior === undefined) delete process.env.EXPO_PUBLIC_DEMO_RECURSOS;
+      else process.env.EXPO_PUBLIC_DEMO_RECURSOS = anterior;
+    }
+  });
+
   test("una dirección guardada en desarrollo no sobrevive en la app publicada", () => {
     // Mismo almacenamiento del teléfono: primero corre en desarrollo, después publicada.
     const config = configDe({
