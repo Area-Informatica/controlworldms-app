@@ -10,7 +10,7 @@ import { Boton, type NombreIcono } from "@/components/ui/boton";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
 import { Espacio, Fuentes } from "@/constants/theme";
-import { guardarPreferenciaTema, usePreferenciaTema, useTheme, type PreferenciaTema } from "@/hooks/use-theme";
+import { guardarPreferenciaTema, useEsquema, usePreferenciaTema, useTheme, type PreferenciaTema } from "@/hooks/use-theme";
 import { useCatalogo } from "@/lib/catalogo";
 import { sincronizar, useCola } from "@/lib/cola";
 import { estadoDemoRecursos, guardarDemoRecursos, obtenerServidor } from "@/lib/config";
@@ -28,6 +28,8 @@ const OPCIONES_TEMA: { valor: PreferenciaTema; texto: string }[] = [
 
 export default function Perfil() {
   const tema = useTheme();
+  const esquema = useEsquema();
+  const colorSeccion = esquema === "light" ? "acento" : undefined;
   const preferenciaTema = usePreferenciaTema();
   const { usuario, salir } = useSesion();
   const enLinea = useEnLinea();
@@ -105,16 +107,17 @@ export default function Perfil() {
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
-      <EncabezadoPestana titulo="Perfil" />
+      <EncabezadoPestana titulo="Perfil" marca />
 
       <ScrollConIndicador
         contentContainerStyle={{
           paddingHorizontal: Espacio.lg,
+          paddingTop: esquema === "light" ? Espacio.md : 0,
           paddingBottom: Espacio.xxxl,
           gap: Espacio.lg,
         }}
       >
-        <Tarjeta>
+        <Tarjeta style={esquema === "light" ? { borderColor: tema.primaryBorder } : undefined}>
           <View
             style={{
               flexDirection: "row",
@@ -157,7 +160,7 @@ export default function Perfil() {
         </Tarjeta>
 
         <View style={{ gap: Espacio.sm }}>
-          <Texto variante="rotulo">Conectividad</Texto>
+          <Texto variante="rotulo" color={colorSeccion}>Conectividad</Texto>
           <Tarjeta relleno={0}>
             <Opcion
               icono={enLinea ? "wifi" : "cloud-offline-outline"}
@@ -172,7 +175,7 @@ export default function Perfil() {
         </View>
 
         <View style={{ gap: Espacio.sm }}>
-          <Texto variante="rotulo">Módulos disponibles</Texto>
+          <Texto variante="rotulo" color={colorSeccion}>Módulos disponibles</Texto>
           <Tarjeta relleno={0}>
             {puedeAccederModulo(usuario, "checklist") ? (
               <Opcion
@@ -209,7 +212,7 @@ export default function Perfil() {
 
         {puedeAccederModulo(usuario, "checklist") ? (
           <View style={{ gap: Espacio.sm }}>
-            <Texto variante="rotulo">Checklist</Texto>
+            <Texto variante="rotulo" color={colorSeccion}>Checklist</Texto>
             <Tarjeta relleno={0}>
               <Opcion
                 icono="cloud-upload-outline"
@@ -251,7 +254,7 @@ export default function Perfil() {
         ) : null}
 
         <View style={{ gap: Espacio.sm }}>
-          <Texto variante="rotulo">Almacenamiento</Texto>
+          <Texto variante="rotulo" color={colorSeccion}>Almacenamiento</Texto>
           <Tarjeta relleno={0}>
             <Opcion
               icono="document-text-outline"
@@ -271,7 +274,7 @@ export default function Perfil() {
         </View>
 
         <View style={{ gap: Espacio.sm }}>
-          <Texto variante="rotulo">Aplicación</Texto>
+          <Texto variante="rotulo" color={colorSeccion}>Aplicación</Texto>
           <Tarjeta relleno={0}>
             <View style={{ padding: Espacio.lg, gap: Espacio.sm }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: Espacio.md }}>
@@ -303,9 +306,9 @@ export default function Perfil() {
                   icono="flask-outline"
                   titulo="Demostración"
                   detalle={
-                    demo === "activa" ? "Activa · lecturas e imagen de muestra."
+                    demo === "activa" ? "Activa · Monitoreo MP y Cámaras utilizan lecturas e imágenes de muestra."
                       : demo === "servidor-externo" ? "Seleccione el servidor local en la pantalla de ingreso."
-                        : "Desactivada"
+                        : "Desactivada · Active para utilizar lecturas e imágenes de muestra en Monitoreo MP y Cámaras."
                   }
                   accion={demo === "servidor-externo" ? undefined : {
                     titulo: demo === "activa" ? "Desactivar" : "Activar",

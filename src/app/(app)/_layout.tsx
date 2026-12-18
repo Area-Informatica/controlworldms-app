@@ -1,14 +1,20 @@
 import { Stack } from "expo-router";
 
 import { Fuentes } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { useEsquema, useTheme } from "@/hooks/use-theme";
 import { puedeAccederModulo } from "@/lib/modulos";
 import { useSesion } from "@/lib/sesion";
 import { useSincronizacion } from "@/lib/sincronizacion";
 
 export default function LayoutApp() {
   const tema = useTheme();
+  const esquema = useEsquema();
   const { usuario } = useSesion();
+  const cabeceraMarca = esquema === "light" ? {
+    headerStyle: { backgroundColor: tema.hero },
+    headerTintColor: tema.onPrimary,
+    headerTitleStyle: { fontFamily: Fuentes.semibold, color: tema.onPrimary },
+  } : {};
 
   useSincronizacion();
 
@@ -46,11 +52,11 @@ export default function LayoutApp() {
       <Stack.Protected guard={puedeAccederModulo(usuario, "camaras")}>
         <Stack.Screen
           name="camara/[id]"
-          options={{ title: "Cámara en vivo" }}
+          options={{ title: "Cámara en vivo", ...cabeceraMarca }}
         />
       </Stack.Protected>
       <Stack.Protected guard={puedeAccederModulo(usuario, "monitoreo_mp")}>
-        <Stack.Screen name="monitoreo-mp/index" options={{ title: "Monitoreo MP" }} />
+        <Stack.Screen name="monitoreo-mp/index" options={{ title: "Monitoreo MP", ...cabeceraMarca }} />
         <Stack.Screen name="monitoreo-mp/[id]" options={{ title: "Detalle del equipo" }} />
       </Stack.Protected>
       <Stack.Screen name="visor" options={{ title: "Documento" }} />

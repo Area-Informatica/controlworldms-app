@@ -1,10 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Animated, StyleSheet } from 'react-native';
 
 import DetalleMp from '@/app/(app)/monitoreo-mp/[id]';
 import MonitoreoMp from '@/app/(app)/monitoreo-mp/index';
+import { Colors, Espacio } from '@/constants/theme';
+import { guardarPreferenciaTema } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import * as config from '@/lib/config';
 import { fechaCalendarioMp, fechaIsoMp, inicioSemanaMp } from '@/lib/monitoreo-mp';
 
 const mockEquipo = {
@@ -34,6 +37,8 @@ let mockId: string | undefined = 'MP-1';
 let mockRoles: string[] = ['MEL'];
 let mockEnfocada = true;
 let mockHistorial = [mockEquipo.ultima_lectura];
+let mockEquipoActual = mockEquipo;
+let mockRangos: Record<string, { pm10: number | null; disponibilidad: number }> = {};
 let mockArrastreGrafico: { activateAfterLongPress: number; onActivate: (evento: { x: number }) => void; onUpdate: (evento: { x: number; numberOfPointers: number }) => void };
 const mockConsultar = jest.fn();
 jest.mock('react-native-gesture-handler', () => ({
@@ -70,8 +75,9 @@ jest.mock('@/lib/sesion', () => ({ useSesion: () => ({ usuario: { roles: mockRol
 jest.mock('@/hooks/use-consulta-mp', () => ({
   useConsultaMp: (ruta: string, consulta?: unknown) => {
     mockConsultar(ruta, consulta);
-    const datos = ruta === '/mp/equipos' ? { equipos: [mockEquipo], puede_crear: true }
-      : ruta.endsWith('/resumen') ? { historial: mockHistorial, promedios: { pm10: 1000, count: 1 }, disponibilidad: { uptime_percent: 90, active_minutes: 54, expected_minutes: 60, blocks: [] } }
+    const rango = mockRangos[(consulta as { range?: string } | undefined)?.range ?? ''];
+    const datos = ruta === '/mp/equipos' ? { equipos: [mockEquipoActual], puede_crear: true }
+      : ruta.endsWith('/resumen') ? { historial: mockHistorial, promedios: { pm10: rango ? rango.pm10 : 1000, pm25: 500, count: 1 }, disponibilidad: { uptime_percent: rango?.disponibilidad ?? 90, active_minutes: 54, expected_minutes: 60, blocks: [{ active: true, label: '08:00' }, { active: false, label: '09:00' }] } }
         : ruta.endsWith('/historico-total') ? { pm10: 1000 }
           : ruta.endsWith('/availability') ? { uptime_percent: 50, active_minutes: 720, expected_minutes: 1440, blocks: [{ active: true, label: '08:00' }, { active: false, label: '20:00' }] }
             : ruta.endsWith('/observaciones') ? { data: [], page: 1, has_more: false }
@@ -93,7 +99,7 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
   },
 }));
 
-beforeEach(() => { mockAlertas = []; mockHistorial = [mockEquipo.ultima_lectura]; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
+beforeEach(() => { mockAlertas = []; mockEquipoActual = mockEquipo; mockRangos = {}; mockHistorial = [mockEquipo.ultima_lectura]; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
 
 test('el listado abre el resumen y el detalle del equipo autorizado', async () => {
   const tablero = await render(<MonitoreoMp />);
@@ -103,12 +109,13 @@ test('el listado abre el resumen y el detalle del equipo autorizado', async () =
   expect(screen.getByText('Promedio 1 h · µg/m³')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Nuevo equipo' })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
-  expect(screen.getByText('Promedio de la última hora')).toBeTruthy();
+  expect(screen.getByText('PM10 promedio')).toBeTruthy();
   expect(screen.getByRole('adjustable', { name: 'Gráfico de concentración' })).toBeTruthy();
-  expect(screen.getByRole('image', { name: 'Disponibilidad en 24 h, 50%. 1 de 2 intervalos con lecturas.' })).toBeTruthy();
+  expect(screen.getByLabelText('Disponibilidad, 90%')).toBeTruthy();
+  expect(screen.queryByRole('image', { name: /^Disponibilidad,/ })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Historial de alertas' }));
   expect(screen.getByText('No hay alertas registradas.')).toBeTruthy();
-  expect(screen.queryByText('Promedio de la última hora')).toBeNull();
+  expect(screen.queryByText('PM10 promedio')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Volver al resumen' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Ver detalle' }));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/monitoreo-mp/[id]', params: { id: 'MP-1' } });
@@ -118,6 +125,138 @@ test('el listado abre el resumen y el detalle del equipo autorizado', async () =
   mockEnfocada = true;
   await tablero.rerender(<MonitoreoMp />);
   expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toBeTruthy();
+});
+
+test('el resumen prioriza PM10 y actualiza concentración, eficiencia y disponibilidad según el rango', async () => {
+  mockEquipoActual = { ...mockEquipo, parametros_visibles: ['pm10', 'pm25', 'pm1'] };
+  mockRangos = { '1h': { pm10: 1000, disponibilidad: 90 }, '6h': { pm10: 2000, disponibilidad: 75 }, '24h': { pm10: 3000, disponibilidad: 50 } };
+  mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }];
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  expect(screen.getByRole('button', { name: '1 h', selected: true })).toBeTruthy();
+  expect(screen.getByTestId('umbral-pm10')).toBeTruthy();
+  expect(screen.getByTestId('curva-eficiencia-mp')).toBeTruthy();
+  expect(screen.queryByText(/PM2\.5|PM1\b/)).toBeNull();
+
+  await fireEvent(screen.getByTestId('area-grafico-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 140 } } });
+  await act(() => mockArrastreGrafico.onActivate({ x: 0 }));
+  expect(screen.getByText('Eficiencia: 90%')).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: 240, numberOfPointers: 1 }));
+  expect(screen.getByText('Eficiencia: 80%')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: '6 h' }));
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/resumen', { range: '6h' });
+  expect(screen.getByText('80%')).toBeTruthy();
+  expect(screen.getByLabelText('Disponibilidad, 75%')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '24 h' }));
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/resumen', { range: '24h' });
+  expect(screen.getByText('70%')).toBeTruthy();
+  expect(screen.getByLabelText('Disponibilidad, 50%')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Historial de alertas' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver al resumen' }));
+  expect(screen.getByRole('button', { name: '24 h', selected: true })).toBeTruthy();
+});
+
+test('el resumen conserva el margen del contenido y reserva el borde del panel para el indicador', async () => {
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  const panel = screen.getByTestId('panel-mp');
+  const contenido = within(panel).getByTestId('contenido-panel-mp');
+  const pista = () => within(panel).getByTestId('indicador-desplazamiento', { includeHiddenElements: true });
+
+  expect(panel).toHaveStyle({ paddingLeft: 0, paddingRight: 0 });
+  expect(StyleSheet.flatten(contenido.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: Espacio.lg });
+  expect(pista()).toHaveStyle({ right: 2, opacity: 0 });
+  await fireEvent(contenido, 'layout', { nativeEvent: { layout: { width: 360, height: 500 } } });
+  await fireEvent(contenido, 'contentSizeChange', 360, 480);
+  expect(pista()).toHaveStyle({ opacity: 0 });
+  await fireEvent(contenido, 'contentSizeChange', 360, 600);
+  expect(pista()).toHaveStyle({ right: 2, opacity: 1 });
+});
+
+test('el resumen advierte al superar una hora sin lecturas y quita el aviso al recibir una lectura nueva', async () => {
+  const reloj = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-16T13:00:00Z'));
+  const intervalos = jest.spyOn(globalThis, 'setInterval');
+  try {
+    const tablero = await render(<MonitoreoMp />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+    expect(screen.queryByText(/Más de 1 h sin lecturas/)).toBeNull();
+
+    const actualizar = intervalos.mock.calls.find(([, demora]) => demora === 60000)?.[0];
+    if (typeof actualizar !== 'function') throw new Error('No se programó la actualización de la última lectura.');
+    reloj.mockReturnValue(Date.parse('2026-12-16T13:00:01Z'));
+    await act(() => actualizar());
+    expect(screen.getByText(/Más de 1 h sin lecturas/)).toBeTruthy();
+    expect(screen.getByLabelText('Disponibilidad, 90%')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '24 h' }));
+    expect(screen.getByText(/Más de 1 h sin lecturas/)).toBeTruthy();
+
+    mockEquipoActual = { ...mockEquipo, ultima_lectura: { ...mockEquipo.ultima_lectura, sensor_timestamp: '2026-12-16T13:00:00Z' } };
+    await tablero.rerender(<MonitoreoMp />);
+    expect(screen.queryByText(/Más de 1 h sin lecturas/)).toBeNull();
+    expect(screen.getByText(/^Última lectura:/)).toBeTruthy();
+  } finally {
+    intervalos.mockRestore();
+    reloj.mockRestore();
+  }
+});
+
+test('PM10 sigue visible aunque el equipo tenga otra partícula de referencia, sin asignarle una línea base ajena', async () => {
+  mockEquipoActual = { ...mockEquipo, particula_medida: 'pm25', parametros_visibles: ['pm25'] };
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  expect(screen.getByText('PM10 promedio')).toBeTruthy();
+  expect(screen.queryByText(/PM2\.5/)).toBeNull();
+  expect(screen.getByText('Sin línea base de referencia para PM10.')).toBeTruthy();
+  expect(screen.queryByTestId('umbral-pm10')).toBeNull();
+  expect(screen.queryByTestId('curva-eficiencia-mp')).toBeNull();
+});
+
+test('el resumen sin lecturas de PM10 no utiliza mediciones de otras partículas', async () => {
+  mockRangos = { '1h': { pm10: null, disponibilidad: 0 } };
+  mockHistorial = [];
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  expect(screen.getByText('PM10 promedio')).toBeTruthy();
+  expect(screen.getByText('Sin lecturas en el rango.')).toBeTruthy();
+  expect(screen.queryByTestId('curva-eficiencia-mp')).toBeNull();
+  expect(screen.queryByText(/100%/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Ver detalle' })).toBeTruthy();
+});
+
+test('la cabecera del resumen usa la marca en modo claro y el texto del tema en modo oscuro', async () => {
+  try {
+    await act(() => guardarPreferenciaTema('light'));
+    await render(<MonitoreoMp />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+    expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toHaveStyle({ color: Colors.light.onPrimary });
+    await act(() => guardarPreferenciaTema('dark'));
+    expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toHaveStyle({ color: Colors.dark.text });
+  } finally {
+    await act(() => guardarPreferenciaTema('auto'));
+  }
+});
+
+test('las vistas de monitoreo presentan las lecturas de desarrollo sin avisos de demostración', async () => {
+  const demo = jest.spyOn(config, 'recursosDemoActivos').mockReturnValue(true);
+  try {
+    const tablero = await render(<MonitoreoMp />);
+    expect(screen.queryByText(/demostración/i)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+    expect(screen.getByText('PM10 promedio')).toBeTruthy();
+    expect(screen.queryByText(/demostración/i)).toBeNull();
+    await tablero.unmount();
+
+    await render(<DetalleMp />);
+    expect(screen.queryByText(/demostración/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Informes PDF' })).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+    expect(screen.queryByText(/demostración/i)).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+    expect(screen.queryByText(/demostración/i)).toBeNull();
+  } finally {
+    demo.mockRestore();
+  }
 });
 
 test('el historial permite desplegar las métricas de una alerta sin mostrar destinatarios', async () => {
@@ -151,7 +290,7 @@ test('las notas se abren y guardan en el resumen sin salir del tablero', async (
   await waitFor(() => expect(api).toHaveBeenCalledWith('/mp/equipos/MP-1/observaciones', { metodo: 'POST', cuerpo: { observacion: 'Nota desde el tablero' } }));
   await fireEvent.press(screen.getByRole('button', { name: 'Volver al resumen' }));
   expect(screen.queryByText('Notas del equipo')).toBeNull();
-  expect(screen.getByText('Promedio de la última hora')).toBeTruthy();
+  expect(screen.getByText('PM10 promedio')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Cerrar resumen del equipo' }));
   expect(screen.getByText('Mapa de equipos')).toBeTruthy();
   expect(router.push).not.toHaveBeenCalled();
@@ -159,6 +298,7 @@ test('las notas se abren y guardan en el resumen sin salir del tablero', async (
 
 test('el detalle muestra mediciones y una cabecera de monitoreo sin accesos repetidos', async () => {
   await render(<DetalleMp />);
+  expect(screen.getByRole('image', { name: 'Disponibilidad del rango, 90%. 1 de 2 intervalos con lecturas.' })).toBeTruthy();
   expect(screen.getByRole('image', { name: 'Eficiencia del rango: 90,0%' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Mostrar PM10' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Reporte semanal' })).toBeTruthy();

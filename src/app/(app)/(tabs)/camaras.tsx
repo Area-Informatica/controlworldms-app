@@ -9,8 +9,8 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
-import { Espacio } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { Espacio, Radio } from "@/constants/theme";
+import { useEsquema, useTheme } from "@/hooks/use-theme";
 import { api } from "@/lib/api";
 import { filtrarGruposCamaras } from "@/lib/camaras";
 import { useEnLinea } from "@/lib/red";
@@ -18,6 +18,8 @@ import type { GrupoCamaras } from "@/types";
 
 export default function Camaras() {
   const tema = useTheme();
+  const esquema = useEsquema();
+  const conMarca = esquema === "light";
   const enLinea = useEnLinea();
   const [grupos, setGrupos] = useState<GrupoCamaras[]>([]);
   const [busqueda, setBusqueda] = useState("");
@@ -69,6 +71,7 @@ export default function Camaras() {
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana
+        marca
         titulo="Cámaras"
         subtitulo="Grupos asignados"
         derecha={
@@ -83,9 +86,11 @@ export default function Camaras() {
               alignItems: "center",
               justifyContent: "center",
               opacity: !enLinea || cargando ? 0.5 : 1,
+              borderRadius: Radio.md,
+              backgroundColor: conMarca ? tema.heroDeep : undefined,
             }}
           >
-            <Ionicons name="refresh-outline" size={24} color={tema.tint} />
+            <Ionicons name="refresh-outline" size={24} color={conMarca ? tema.onPrimary : tema.tint} />
           </Pressable>
         }
       >
@@ -124,7 +129,7 @@ export default function Camaras() {
         windowSize={5}
         renderSectionHeader={({ section }) => (
           <View style={{ paddingVertical: Espacio.md, gap: Espacio.xs }}>
-            <Texto variante="subtitulo">{section.nombre}</Texto>
+            <Texto variante="subtitulo" color={conMarca ? "acento" : undefined}>{section.nombre}</Texto>
             {section.descripcion ? (
               <Texto variante="secundario">{section.descripcion}</Texto>
             ) : null}

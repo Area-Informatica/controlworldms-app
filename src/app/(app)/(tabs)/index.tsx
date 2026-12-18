@@ -1,13 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 
 import { ScrollConIndicador } from "@/components/ui/desplazamiento";
 import { EstadoVacio } from "@/components/ui/basicos";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
-import { Espacio } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { Espacio, Radio } from "@/constants/theme";
+import { useEsquema, useTheme } from "@/hooks/use-theme";
 import { primerNombre } from "@/lib/formato";
 import { puedeAccederModulo } from "@/lib/modulos";
 import { useEnLinea } from "@/lib/red";
@@ -15,15 +15,25 @@ import { useSesion } from "@/lib/sesion";
 
 export default function Inicio() {
   const tema = useTheme();
+  const esquema = useEsquema();
   const { usuario } = useSesion();
   const enLinea = useEnLinea();
   const checklist = puedeAccederModulo(usuario, "checklist");
   const camaras = puedeAccederModulo(usuario, "camaras");
   const monitoreo = puedeAccederModulo(usuario, "monitoreo_mp");
+  const estiloIcono: ViewStyle | undefined = esquema === "light" ? {
+    width: 48,
+    height: 48,
+    borderRadius: Radio.md,
+    backgroundColor: tema.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  } : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana
+        marca
         titulo="Control WorldMS"
         subtitulo={`Hola, ${primerNombre(usuario?.nombre ?? "")}`}
       />
@@ -50,7 +60,7 @@ export default function Inicio() {
             {enLinea ? "En línea" : "Sin conexión"}
           </Texto>
         </View>
-        <Texto variante="subtitulo">Módulos</Texto>
+        <Texto variante="subtitulo" color={esquema === "light" ? "acento" : undefined}>Módulos</Texto>
         {checklist ? (
           <Pressable
             accessibilityRole="button"
@@ -67,7 +77,7 @@ export default function Inicio() {
               gap: Espacio.md,
             })}
           >
-            <Ionicons name="clipboard-outline" size={28} color={tema.tint} />
+            <View style={estiloIcono}><Ionicons name="clipboard-outline" size={28} color={tema.tint} /></View>
             <View style={{ flex: 1, gap: Espacio.xs }}>
               <Texto variante="destacado">Checklist</Texto>
               <Texto variante="secundario">Vehículos y documentación</Texto>
@@ -91,7 +101,7 @@ export default function Inicio() {
               gap: Espacio.md,
             })}
           >
-            <Ionicons name="videocam-outline" size={28} color={tema.tint} />
+            <View style={estiloIcono}><Ionicons name="videocam-outline" size={28} color={tema.tint} /></View>
             <View style={{ flex: 1, gap: Espacio.xs }}>
               <Texto variante="destacado">Cámaras</Texto>
               <Texto variante="secundario">
@@ -119,7 +129,7 @@ export default function Inicio() {
               gap: Espacio.md,
             })}
           >
-            <Ionicons name="cloud-outline" size={28} color={tema.tint} />
+            <View style={estiloIcono}><Ionicons name="cloud-outline" size={28} color={tema.tint} /></View>
             <View style={{ flex: 1, gap: Espacio.xs }}>
               <Texto variante="destacado">Monitoreo MP</Texto>
               <Texto variante="secundario">{enLinea ? "Material particulado" : "Requiere conexión"}</Texto>

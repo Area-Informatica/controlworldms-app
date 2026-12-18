@@ -313,7 +313,7 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
             left: (visor.width - anchoTablero) / 2,
             top: (visor.height - altoTablero) / 2,
           }, transformacion]}>
-            <BarraSala equipo={equipo} unidad={unidad} cambiarUnidad={cambiarUnidad} demo={demo} compacta={compacta} cargando={cargando} proximaActualizacion={proximaActualizacion} />
+            <BarraSala equipo={equipo} unidad={unidad} cambiarUnidad={cambiarUnidad} compacta={compacta} cargando={cargando} proximaActualizacion={proximaActualizacion} />
             {alternativa ? [tarjetas, tendencia, indicadores] : [indicadores, tarjetas, tendencia]}
           </Animated.View>
         </View>
@@ -327,8 +327,8 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   );
 }
 
-function BarraSala({ equipo, unidad, cambiarUnidad, demo, compacta, cargando, proximaActualizacion }: {
-  equipo: EquipoMp; unidad: UnidadMp; cambiarUnidad: () => void; demo: boolean; compacta: boolean; cargando: boolean; proximaActualizacion?: number | null;
+function BarraSala({ equipo, unidad, cambiarUnidad, compacta, cargando, proximaActualizacion }: {
+  equipo: EquipoMp; unidad: UnidadMp; cambiarUnidad: () => void; compacta: boolean; cargando: boolean; proximaActualizacion?: number | null;
 }) {
   const tema = useTheme();
   const paleta = ColoresSalaMp[useEsquema()];
@@ -367,13 +367,12 @@ function BarraSala({ equipo, unidad, cambiarUnidad, demo, compacta, cargando, pr
         </View> : null}
         <SegmentosSala etiqueta="Unidad de medida" opciones={UNIDADES} activa={unidad} elegir={(seleccion) => { if (seleccion !== unidad) cambiarUnidad(); }} />
       </View>
-      {metadatos.length || demo ? <View style={[estilos.fila, { flexWrap: 'wrap' }]}>
+      {metadatos.length ? <View style={[estilos.fila, { flexWrap: 'wrap' }]}>
         {metadatos.map(([rotulo, valor]) => (
             <View key={rotulo} style={{ borderRadius: Radio.pill, paddingHorizontal: Espacio.sm, paddingVertical: Espacio.xs, backgroundColor: tema.surfaceAlt, borderWidth: 1, borderColor: tema.border, maxWidth: '100%' }}>
               <Texto variante="secundarioMedio"><Texto variante="secundario">{rotulo} </Texto>{valor}</Texto>
             </View>
           ))}
-        {demo ? <Texto variante="secundario" style={{ alignSelf: 'center', color: paleta.acento }}>Lecturas de demostración</Texto> : null}
       </View> : null}
       <View accessibilityRole="progressbar" accessibilityLabel="Actualización automática cada 60 segundos" accessibilityValue={{ min: 0, max: 100, now: avance }} style={{ height: 3, borderRadius: Radio.pill, backgroundColor: tema.border, overflow: 'hidden' }}>
         <View style={{ height: '100%', width: `${cargando ? 100 : avance}%`, backgroundColor: paleta.acento }} />

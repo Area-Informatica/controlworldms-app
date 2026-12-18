@@ -85,7 +85,7 @@ function datosTurno(device: string, desde: Date, hasta: Date, ahora: number, max
 function horaDia(fecha: Date, hora: '00' | '08' | '20'): Date {
   const dia = fechaIsoMp(fecha);
   const instante = fechaHoraMp(`${dia} ${hora}:00`) ?? (hora === '00' ? fechaHoraMp(`${dia} 01:00`) : null);
-  if (!instante) throw new Error('No se pudo calcular el turno de demostración.');
+  if (!instante) throw new Error('No se pudo calcular el turno.');
   return instante;
 }
 

@@ -1,5 +1,5 @@
 import { mostrarLecturasDemo } from '@/lib/demo-monitoreo-mp';
-import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, fechaCalendarioMp, fechaHoraLocalMp, fechaHoraMp, fechaIsoMp, fechaParaCampoMp, filtrarEquiposMp, horaLocalMp, inicioSemanaMp, instanteMp, mgEnUnidadMp, semanaIsoMp, valorMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, fechaCalendarioMp, fechaHoraLocalMp, fechaHoraMp, fechaIsoMp, fechaParaCampoMp, filtrarEquiposMp, horaLocalMp, inicioSemanaMp, instanteMp, lecturaAtrasadaMp, mgEnUnidadMp, semanaIsoMp, valorMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp, LecturaMp } from '@/types';
 
 test('convierte unidades sin confundir ausencia de datos con cero', () => {
@@ -33,6 +33,16 @@ test('clasifica el estado según la fecha de la última lectura', () => {
   expect(estadoEquipoMp('2026-12-16T11:45:00Z', ahora)).toBe('Desactualizado');
   expect(estadoEquipoMp('2026-12-16T10:59:00Z', ahora)).toBe('Sin conexión');
   expect(estadoEquipoMp(null, ahora)).toBe('Sin conexión');
+});
+
+test('la advertencia identifica únicamente lecturas de hace más de una hora', () => {
+  const ahora = Date.parse('2026-12-16T12:00:00Z');
+  expect(lecturaAtrasadaMp('2026-12-16T11:00:00Z', ahora)).toBe(false);
+  expect(lecturaAtrasadaMp('2026-12-16T10:59:59Z', ahora)).toBe(true);
+  expect(lecturaAtrasadaMp('2026-12-16 07:59:59', ahora)).toBe(true);
+  expect(lecturaAtrasadaMp('2026-12-16T14:00:00Z', ahora)).toBe(false);
+  expect(lecturaAtrasadaMp(null, ahora)).toBe(false);
+  expect(lecturaAtrasadaMp('fecha inválida', ahora)).toBe(false);
 });
 
 test('busca por centro, nombre, identificador y ubicación sin distinguir tildes', () => {

@@ -8,7 +8,7 @@ import { SeleccionGraficoMp } from '@/components/monitoreo-mp/seleccion-grafico'
 import { Texto } from '@/components/ui/texto';
 import { ColoresParticulasMp, Espacio, Radio } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ETIQUETAS_MP, fechaCortaMp, fechaHoraLocalMp, horaLocalMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, ETIQUETAS_MP, fechaCortaMp, fechaHoraLocalMp, horaLocalMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { LecturaMp, ParticulaMp } from '@/types';
 
 /** Tendencia compacta para las tarjetas de partículas, sin unir intervalos sin datos. */
@@ -56,8 +56,21 @@ const MARCAS = [1, 0.5, 0];
 const xPunto = (indice: number, total: number) => total > 1 ? indice * ANCHO / (total - 1) : ANCHO / 2;
 const yPunto = (valor: number, techo: number) => BASE - (valor / techo) * (ALTO - 12);
 
+function tramosGrafico(valores: (number | null)[], techo: number) {
+  const tramos: { x: number; y: number }[][] = [[]];
+  valores.forEach((valor, indice) => {
+    const tramo = tramos[tramos.length - 1];
+    if (valor != null) tramo.push({ x: xPunto(indice, valores.length), y: yPunto(valor, techo) });
+    else if (tramo.length) tramos.push([]);
+  });
+  return tramos.filter((tramo) => tramo.length > 0).map((tramo) => ({
+    inicio: tramo[0], fin: tramo[tramo.length - 1], unico: tramo.length === 1,
+    puntos: tramo.map(({ x, y }) => `${x},${y}`).join(' '),
+  }));
+}
+
 /** La partícula principal se destaca como en el tablero web. Los huecos siguen visibles. */
-export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, soloActividad = false, interactivo, arrastreSala }: {
+export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, soloActividad = false, interactivo, arrastreSala, resumen }: {
   lecturas: LecturaMp[];
   particula: ParticulaMp;
   particulas?: ParticulaMp[];
@@ -66,6 +79,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
   soloActividad?: boolean;
   interactivo?: { altoGrafico: number; visibles: ParticulaMp[]; referencia: ParticulaMp; alternar: (campo: ParticulaMp) => void };
   arrastreSala?: ReturnType<typeof usePanGesture>;
+  resumen?: { lineaBaseMg: number | null };
 }) {
   const tema = useTheme();
   const idArea = `area-mp-${useId().replace(/[^a-z0-9-]/gi, '')}`;
@@ -74,7 +88,9 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
   const [verUmbral, setVerUmbral] = useState(true);
   const umbral = umbralUg != null && Number.isFinite(umbralUg) && umbralUg > 0 ? umbralUg : null;
   const seriesVisibles = interactivo?.visibles;
-  const { series, techo, hayDatos } = useMemo(() => {
+  const esResumen = resumen != null;
+  const lineaBase = resumen?.lineaBaseMg;
+  const { series, techo, hayDatos, valoresEficiencia, tramosEficiencia } = useMemo(() => {
     const campos = particulas?.length ? particulas : [particula];
     const visibles = new Set(campos.filter((campo) => !seriesVisibles || seriesVisibles.includes(campo)));
     const orden = visibles.delete(particula) ? [particula, ...visibles] : [...visibles];
@@ -92,32 +108,25 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
         return Number(valor);
       }),
     }));
-    const techo = Math.max(maximo, verUmbral ? umbral ?? 0 : 0) || 1;
-    const series = valoresPorSerie.map(({ campo, valores }) => {
-      const tramos: { x: number; y: number }[][] = [[]];
-      valores.forEach((valor, indice) => {
-        const tramo = tramos[tramos.length - 1];
-        if (valor != null) tramo.push({ x: xPunto(indice, valores.length), y: yPunto(valor, techo) });
-        else if (tramo.length) tramos.push([]);
-      });
-      return { campo, valores, tramos: tramos.filter((tramo) => tramo.length > 0).map((tramo) => ({
-        inicio: tramo[0], fin: tramo[tramo.length - 1], unico: tramo.length === 1,
-        puntos: tramo.map(({ x, y }) => `${x},${y}`).join(' '),
-      })) };
-    });
-    return { series, techo, hayDatos };
-  }, [lecturas, particula, particulas, soloActividad, umbral, verUmbral, seriesVisibles]);
+    const techo = (Math.max(maximo, verUmbral ? umbral ?? 0 : 0) || 1) * (esResumen ? 1.1 : 1);
+    const series = valoresPorSerie.map(({ campo, valores }) => ({ campo, valores, tramos: tramosGrafico(valores, techo) }));
+    const valoresEficiencia = lineaBase == null ? [] : (valoresPorSerie.find(({ campo }) => campo === particula)?.valores ?? [])
+      .map((valor) => eficienciaMp(valor, lineaBase));
+    const tramosEficiencia = tramosGrafico(valoresEficiencia, 100);
+    return { series, techo, hayDatos, valoresEficiencia, tramosEficiencia };
+  }, [lecturas, particula, particulas, soloActividad, umbral, verUmbral, seriesVisibles, esResumen, lineaBase]);
 
-  if (!interactivo && !hayDatos) return <Texto variante="secundario">Sin lecturas en el rango.</Texto>;
+  if (!interactivo && !esResumen && !hayDatos) return <Texto variante="secundario">Sin lecturas en el rango.</Texto>;
   const colores = interactivo ? series.map(({ campo }) => ColoresParticulasMp[campo]) : [tema.info, tema.danger, tema.tint, tema.warning, tema.neutral];
   const dibujar = hayDatos || Boolean(interactivo && umbral != null && verUmbral && lecturas.length > 0);
   const altoGrafico = interactivo?.altoGrafico ?? 140;
   const activo = seleccion != null && lecturas[seleccion] ? seleccion : null;
   const lecturaActiva = activo != null ? lecturas[activo] : null;
   const marcasTiempo = [...new Set([0, Math.floor((lecturas.length - 1) / 2), lecturas.length - 1])];
-  const variosDias = Boolean(interactivo && fechaCortaMp(lecturas[0]?.sensor_timestamp) !== fechaCortaMp(lecturas.at(-1)?.sensor_timestamp));
+  const variosDias = Boolean((interactivo || esResumen) && fechaCortaMp(lecturas[0]?.sensor_timestamp) !== fechaCortaMp(lecturas.at(-1)?.sensor_timestamp));
+  const conEficiencia = lineaBase != null;
   return (
-    <View style={{ gap: interactivo ? Espacio.xs : Espacio.sm }}>
+    <View style={{ gap: interactivo || esResumen ? Espacio.xs : Espacio.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Espacio.sm }}>
         {interactivo ? (particulas?.length ? particulas : [particula]).map((campo) => (
           <SerieGrafico key={campo} etiqueta={ETIQUETAS_MP[campo]} color={ColoresParticulasMp[campo]} activa={interactivo.visibles.includes(campo)} alternar={() => interactivo.alternar(campo)} />
@@ -127,9 +136,10 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
           </Texto>
         ))}
         <Texto variante="secundario">{unidad}</Texto>
+        {conEficiencia ? <Texto variante="secundarioMedio" style={{ color: tema.success }}>━ Eficiencia (%)</Texto> : null}
         {interactivo && umbral != null ? (
           <SerieGrafico etiqueta={`Umbral ${ETIQUETAS_MP[interactivo.referencia]} (E≥80%)`} color={tema.warning} activa={verUmbral} alternar={() => setVerUmbral(!verUmbral)} />
-        ) : umbral != null ? (
+        ) : umbral != null && !esResumen ? (
           <Boton
             titulo={verUmbral ? 'Ocultar umbral' : 'Mostrar umbral'}
             tamano="compacto"
@@ -137,11 +147,12 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
             onPress={() => setVerUmbral(!verUmbral)}
           />
         ) : null}
+        {esResumen && umbral != null ? <Texto variante="secundarioMedio" style={{ color: tema.warning }}>┄ Umbral PM10: {valorMp(umbral, unidad)} {unidad}</Texto> : null}
       </View>
-      {!interactivo && verUmbral && umbral != null ? <Texto variante="secundario" style={{ color: tema.warning }}>┄ Umbral · {valorMp(umbral, unidad)} {unidad}</Texto> : null}
+      {!interactivo && !esResumen && verUmbral && umbral != null ? <Texto variante="secundario" style={{ color: tema.warning }}>┄ Umbral · {valorMp(umbral, unidad)} {unidad}</Texto> : null}
       {dibujar ? <View style={{ flexDirection: 'row', gap: Espacio.xs }}>
         <View style={{ justifyContent: 'space-between', alignItems: 'flex-end', height: altoGrafico }}>
-          {MARCAS.map((marca) => <Texto key={marca} variante="secundario">{valorMp(techo * marca, unidad)}</Texto>)}
+              {MARCAS.map((marca) => <Texto key={marca} variante="secundario" style={esResumen ? { fontSize: 11 } : undefined}>{valorMp(techo * marca, unidad)}</Texto>)}
         </View>
         <View style={{ flex: 1 }}>
           <View testID="area-grafico-mp" style={{ height: altoGrafico }} onLayout={(evento) => setAnchoVista(evento.nativeEvent.layout.width)}>
@@ -167,7 +178,12 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
                 </G>
               );
             }))}
-            {verUmbral && umbral != null ? <Line x1={0} x2={ANCHO} y1={yPunto(umbral, techo)} y2={yPunto(umbral, techo)} stroke={tema.warning} strokeWidth={1.5} strokeDasharray="6 4" /> : null}
+            {verUmbral && umbral != null ? <Line testID={esResumen ? 'umbral-pm10' : undefined} x1={0} x2={ANCHO} y1={yPunto(umbral, techo)} y2={yPunto(umbral, techo)} stroke={tema.warning} strokeWidth={1.5} strokeDasharray="6 4" /> : null}
+            {conEficiencia ? <G testID="curva-eficiencia-mp">
+              {tramosEficiencia.map((tramo, indice) => tramo.unico
+                ? <Circle key={indice} cx={tramo.inicio.x} cy={tramo.inicio.y} r={2.5} fill={tema.success} />
+                : <Polyline key={indice} points={tramo.puntos} fill="none" stroke={tema.success} strokeWidth={2} />)}
+            </G> : null}
             {activo != null ? <Line x1={xPunto(activo, lecturas.length)} x2={xPunto(activo, lecturas.length)} y1={6} y2={BASE} stroke={tema.textSecondary} strokeDasharray="3 3" /> : null}
           </Svg>
           <SeleccionGraficoMp
@@ -179,10 +195,11 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
             }}
             arrastreSala={arrastreSala}
           />
-          {interactivo && lecturaActiva && activo != null && series.length ? (
+          {(interactivo || esResumen) && lecturaActiva && activo != null && series.length ? (
             <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: 2, right: 2, padding: Espacio.xs, backgroundColor: tema.surface, borderWidth: 1, borderColor: tema.border, borderRadius: Radio.sm }}>
               <Texto variante="secundario">{fechaHoraLocalMp(lecturaActiva.sensor_timestamp, true)}</Texto>
               <Texto variante="secundarioMedio">{series.map(({ campo, valores }) => `${ETIQUETAS_MP[campo]} ${valorMp(valores[activo], unidad)}`).join(' · ')} {unidad}</Texto>
+              {conEficiencia ? <Texto variante="secundarioMedio" style={{ color: tema.success }}>Eficiencia: {valoresEficiencia[activo] == null ? '—' : `${valoresEficiencia[activo].toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`}</Texto> : null}
             </View>
           ) : null}
           </View>
@@ -191,12 +208,15 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
               const fecha = lecturas[indice].sensor_timestamp;
               const hora = horaLocalMp(fecha);
               const etiqueta = variosDias && hora !== '—' ? `${fechaCortaMp(fecha).slice(0, 5)} ${hora}` : hora;
-              return <Texto key={indice} variante="secundario">{etiqueta}</Texto>;
+              return <Texto key={indice} variante="secundario" style={esResumen ? { fontSize: 11, flexShrink: 1 } : undefined}>{etiqueta}</Texto>;
             })}
           </View>
         </View>
+        {conEficiencia ? <View style={{ justifyContent: 'space-between', height: altoGrafico }}>
+          {MARCAS.map((marca) => <Texto key={marca} variante="secundario" style={{ color: tema.success, fontSize: 11 }}>{marca * 100}%</Texto>)}
+        </View> : null}
       </View> : <Texto variante="secundario">{lecturas.length && !seriesVisibles?.length ? 'Seleccione una serie en la leyenda.' : 'Sin lecturas en el rango.'}</Texto>}
-      {!interactivo && lecturaActiva && activo != null ? (
+      {!interactivo && !esResumen && lecturaActiva && activo != null ? (
         <View accessibilityLiveRegion="polite" style={{ gap: Espacio.xs }}>
           <Texto variante="secundario">{fechaHoraLocalMp(lecturaActiva.sensor_timestamp, true)}</Texto>
           <Texto variante="cuerpoMedio">

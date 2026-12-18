@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react-native";
 import { router } from "expo-router";
 import Storage from "expo-sqlite/kv-store";
+import { StatusBar } from "expo-status-bar";
 import { Alert, Appearance, AppState, View } from "react-native";
 
 import Camaras from "@/app/(app)/(tabs)/camaras";
@@ -89,7 +90,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "uuid-de-prueba" }));
-jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
 jest.mock("@/components/visor-camara", () => ({
   ...jest.requireActual("@/components/visor-camara"),
 }));
@@ -152,6 +153,33 @@ beforeEach(() => {
 });
 
 describe("apariencia de la aplicación", () => {
+  test.each([
+    { titulo: "Control WorldMS", Pantalla: Inicio },
+    { titulo: "Cámaras", Pantalla: Camaras },
+    { titulo: "Perfil", Pantalla: Perfil },
+  ])("$titulo integra el encabezado de marca con contraste y conserva el tema oscuro", async ({ titulo, Pantalla }) => {
+    almacenRed.set({ enLinea: false });
+    try {
+      await act(() => guardarPreferenciaTema("light"));
+      const vista = await render(<Pantalla />);
+      expect(screen.getByTestId("encabezado-pestana")).toHaveStyle({ backgroundColor: Colors.light.hero });
+      expect(screen.getByRole("header", { name: titulo })).toHaveStyle({ color: Colors.light.onPrimary });
+      expect(jest.mocked(StatusBar).mock.calls.some(([props]) => props.style === "light")).toBe(true);
+
+      jest.mocked(StatusBar).mockClear();
+      mockEnfocada = false;
+      await vista.rerender(<Pantalla />);
+      expect(StatusBar).not.toHaveBeenCalled();
+
+      mockEnfocada = true;
+      await act(() => guardarPreferenciaTema("dark"));
+      expect(screen.getByTestId("encabezado-pestana")).toHaveStyle({ backgroundColor: Colors.dark.background });
+      expect(screen.getByRole("header", { name: titulo })).toHaveStyle({ color: Colors.dark.text });
+    } finally {
+      await act(() => guardarPreferenciaTema("auto"));
+    }
+  });
+
   test("Perfil cambia el tema global, conserva la elección y permite volver al sistema", async () => {
     function MuestraTema() {
       const tema = useTheme();
@@ -301,7 +329,8 @@ describe("inicio modular y cámaras", () => {
     });
     try {
       await render(<CamaraEnVivo />);
-      expect(await screen.findByText("Imagen de demostración")).toBeTruthy();
+      expect(await screen.findByLabelText("Vista de un patio industrial")).toBeTruthy();
+      expect(screen.queryByText(/demostración|de muestra/i)).toBeNull();
       expect(api).toHaveBeenCalledTimes(1);
       expect(api).toHaveBeenCalledWith("/camaras/grupos");
       expect(screen.queryByText("Visor conectado")).toBeNull();

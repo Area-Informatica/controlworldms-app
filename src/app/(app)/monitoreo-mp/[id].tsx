@@ -65,7 +65,6 @@ export default function DetalleMp() {
     }
   }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollConIndicador key={`${device}/${seccion}`} ref={contenido} testID="contenido-detalle-mp" style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
     {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(false)} /> : null}
-    {demo ? <Aviso titulo="Lecturas de demostración" /> : null}
     {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
     {error && enLinea ? <Aviso tono="danger" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
     {cargando && !datos ? <Cargando /> : null}

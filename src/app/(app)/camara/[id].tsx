@@ -1,4 +1,5 @@
 import { useIsFocused, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 
@@ -6,12 +7,13 @@ import { Aviso } from "@/components/ui/basicos";
 import { Boton } from "@/components/ui/boton";
 import { ReproduccionCamara } from "@/components/visor-camara";
 import { Espacio } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { useEsquema, useTheme } from "@/hooks/use-theme";
 import { useEnLinea } from "@/lib/red";
 
 export default function CamaraEnVivo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tema = useTheme();
+  const esquema = useEsquema();
   const enLinea = useEnLinea();
   const enfocada = useIsFocused();
   const [activa, setActiva] = useState(AppState.currentState === "active");
@@ -27,6 +29,7 @@ export default function CamaraEnVivo() {
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
+      {enfocada && esquema === "light" ? <StatusBar style="light" /> : null}
       <View style={{ padding: Espacio.lg, gap: Espacio.md }}>
         {!enLinea ? (
           <Aviso

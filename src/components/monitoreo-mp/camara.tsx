@@ -27,7 +27,7 @@ export function CamaraMp({ device, automatica = false, compacta = false }: { dev
   }, [automatica, enfocada]);
   return <View style={{ gap: compacta ? Espacio.xs : Espacio.md, flex: compacta ? 1 : undefined }}>
     {!compacta ? <Texto variante="subtitulo">{demo ? 'Cámara' : 'Cámara en vivo'}</Texto> : null}
-    {!compacta ? <Boton titulo={viendo ? 'Cerrar cámara' : demo ? 'Ver imagen de muestra' : 'Ver cámara en vivo'} variante="secundario" onPress={() => setViendo(!viendo)} /> : null}
+    {!compacta ? <Boton titulo={viendo ? 'Cerrar cámara' : demo ? 'Ver cámara' : 'Ver cámara en vivo'} variante="secundario" onPress={() => setViendo(!viendo)} /> : null}
     {viendo && enfocada && (demo ? (
       <View style={compacta ? { flex: 1 } : { height: 260 }}><CamaraDemostracion /></View>
     ) : <TransmisionMp device={device} compacta={compacta} />)}

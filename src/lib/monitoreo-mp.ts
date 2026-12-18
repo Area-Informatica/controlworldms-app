@@ -5,6 +5,7 @@ export const ETIQUETAS_MP: Record<ParticulaMp, string> = {
 };
 
 export type UnidadMp = 'µg/m³' | 'mg/m³';
+const MINUTOS_SIN_CONEXION = 60;
 
 /** Los reportes y las líneas base llegan en mg/m³ desde la API. */
 export function mgEnUnidadMp(valor: number | null | undefined, unidad: UnidadMp): number | null {
@@ -36,7 +37,13 @@ export function estadoEquipoMp(fecha: string | null | undefined, ahora = Date.no
   const instante = instanteMp(fecha);
   if (!instante) return 'Sin conexión';
   const minutos = Math.abs(ahora - instante.getTime()) / 60000;
-  return minutos <= 10 ? 'En línea' : minutos <= 60 ? 'Desactualizado' : 'Sin conexión';
+  return minutos <= 10 ? 'En línea' : minutos <= MINUTOS_SIN_CONEXION ? 'Desactualizado' : 'Sin conexión';
+}
+
+/** Alerta por una lectura anterior al límite de desconexión, con un instante válido. */
+export function lecturaAtrasadaMp(fecha: ValorFecha, ahora = Date.now()): boolean {
+  const instante = instanteMp(fecha);
+  return instante != null && ahora - instante.getTime() > MINUTOS_SIN_CONEXION * 60000;
 }
 
 export function filtrarEquiposMp(equipos: EquipoMp[], busqueda: string): EquipoMp[] {

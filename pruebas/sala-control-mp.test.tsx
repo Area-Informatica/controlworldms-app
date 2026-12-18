@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { SalaControlMp } from '@/components/monitoreo-mp/sala-control';
+import * as config from '@/lib/config';
 import type { EquipoMp, LecturaMp } from '@/types';
 
 type Compartido = { value: number; set: (valor: number) => void; get: () => number };
@@ -55,6 +56,21 @@ const lectura: LecturaMp = { sensor_timestamp: '2026-12-16T12:00:00Z', pm1: null
 const equipo = { device_id: 'MP-1', nombre: 'Equipo Norte', ubicacion: null, centro_costo: 'MEL', particula_medida: 'pm10', parametros_visibles: ['pm25', 'pm10'], linea_base: 10, ultima_lectura: lectura } as EquipoMp;
 
 beforeEach(() => { mockValores.length = 0; mockConsultas.length = 0; });
+
+test('la sala de control presenta sus tres vistas sin etiquetas de demostración', async () => {
+  const demo = jest.spyOn(config, 'recursosDemoActivos').mockReturnValue(true);
+  try {
+    await render(<SalaControlMp equipo={equipo} unidad="µg/m³" consulta={{ range: '6h' }} cambiarUnidad={jest.fn()} aplicarConsulta={jest.fn()} verCamara salir={jest.fn()} />);
+    expect(screen.getByText('Equipo Norte')).toBeTruthy();
+    expect(screen.queryByText(/demostración|de muestra/i)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cambiar a vista compacta' }));
+    expect(screen.queryByText(/demostración|de muestra/i)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cambiar a vista alternativa' }));
+    expect(screen.queryByText(/demostración|de muestra/i)).toBeNull();
+  } finally {
+    demo.mockRestore();
+  }
+});
 
 test('la sala muestra el rango seleccionado y permite ampliar, desplazar y restablecer', async () => {
   const salir = jest.fn();
