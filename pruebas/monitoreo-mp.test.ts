@@ -1,11 +1,15 @@
 import { mostrarLecturasDemo } from '@/lib/demo-monitoreo-mp';
-import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, fechaHoraMp, filtrarEquiposMp, valorMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, fechaCalendarioMp, fechaHoraLocalMp, fechaHoraMp, fechaIsoMp, fechaParaCampoMp, filtrarEquiposMp, horaLocalMp, inicioSemanaMp, instanteMp, mgEnUnidadMp, semanaIsoMp, valorMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp, LecturaMp } from '@/types';
 
 test('convierte unidades sin confundir ausencia de datos con cero', () => {
   expect(valorMp(null, 'mg/m³')).toBe('—');
   expect(valorMp(0, 'mg/m³')).toBe('0,00');
   expect(valorMp(1250, 'mg/m³')).toBe('1,25');
+  expect(mgEnUnidadMp(null, 'µg/m³')).toBeNull();
+  expect(mgEnUnidadMp(0, 'µg/m³')).toBe(0);
+  expect(mgEnUnidadMp(1.25, 'µg/m³')).toBe(1250);
+  expect(mgEnUnidadMp(1.25, 'mg/m³')).toBe(1.25);
 });
 
 test('calcula eficiencia acotada y distingue ausencia de medición', () => {
@@ -38,10 +42,50 @@ test('busca por centro, nombre, identificador y ubicación sin distinguir tildes
   expect(filtrarEquiposMp(equipos, 'otro')).toHaveLength(0);
 });
 
-test('el rango manual acepta fechas locales válidas sin corregir fechas inexistentes', () => {
-  expect(fechaHoraMp('2026-12-16 08:30')?.getHours()).toBe(8);
+test('el rango manual acepta fechas válidas de Santiago sin corregir fechas inexistentes', () => {
+  expect(fechaHoraMp('2026-12-16 08:30')?.toISOString()).toBe('2026-12-16T11:30:00.000Z');
   expect(fechaHoraMp('2026-02-30 08:30')).toBeNull();
   expect(fechaHoraMp('16/12/2026')).toBeNull();
+  expect(fechaHoraMp('2026-12-16 24:00')).toBeNull();
+});
+
+test.each([
+  ['2026-12-18', '11', '-03:00'],
+  ['2026-07-18', '12', '-04:00'],
+])('el rango de %s coincide con el contrato de historia, promedios y disponibilidad del servidor', (dia, horaUtc, offset) => {
+  const desde = fechaHoraMp(`${dia} 08:00`)!;
+  const hasta = fechaHoraMp(`${dia} 08:04`)!;
+  expect(desde.toISOString()).toBe(`${dia}T${horaUtc}:00:00.000Z`);
+  expect(hasta.toISOString()).toBe(`${dia}T${horaUtc}:04:00.000Z`);
+  expect(hasta.getTime() - desde.getTime()).toBe(4 * 60000);
+  expect(fechaParaCampoMp(desde.toISOString())).toBe(`${dia} 08:00`);
+  expect(fechaParaCampoMp(`${dia}T08:00:00${offset}`)).toBe(`${dia} 08:00`);
+  expect(fechaParaCampoMp(`${dia} 08:00:00`)).toBe(`${dia} 08:00`);
+});
+
+test('distingue las horas omitidas y repetidas en los cambios de horario chilenos', () => {
+  expect(fechaHoraMp('2026-09-06 00:30')).toBeNull();
+  expect(fechaHoraMp('2026-04-04 23:30')).toBeNull();
+  const antesVerano = fechaHoraMp('2026-09-05 23:30')!;
+  const despuesVerano = fechaHoraMp('2026-09-06 01:30')!;
+  expect(despuesVerano.getTime() - antesVerano.getTime()).toBe(60 * 60000);
+  const antesInvierno = fechaHoraMp('2026-04-04 22:30')!;
+  const despuesInvierno = fechaHoraMp('2026-04-05 00:30')!;
+  expect(despuesInvierno.getTime() - antesInvierno.getTime()).toBe(180 * 60000);
+  expect(fechaHoraLocalMp('2026-09-06T03:59:00Z')).toBe('05/09/2026 23:59');
+  expect(fechaHoraLocalMp('2026-09-06T04:00:00Z')).toBe('06/09/2026 01:00');
+  expect(horaLocalMp('2026-04-05T02:30:00Z')).toBe('23:30');
+  expect(horaLocalMp('2026-04-05T03:30:00Z')).toBe('23:30');
+  expect(instanteMp('2026-04-04T23:30:00-03:00')?.toISOString()).toBe('2026-04-05T02:30:00.000Z');
+  expect(instanteMp('2026-04-04T23:30:00-04:00')?.toISOString()).toBe('2026-04-05T03:30:00.000Z');
+});
+
+test('las fechas de los reportes siguen el día calendario de Santiago al cruzar medianoche UTC', () => {
+  const fecha = fechaCalendarioMp(new Date('2026-12-01T01:30:00Z'));
+  expect(fechaIsoMp(fecha)).toBe('2026-11-30');
+  expect(fechaIsoMp(inicioSemanaMp(fecha))).toBe('2026-11-30');
+  expect(semanaIsoMp(fecha)).toBe('2026-W49');
+  expect(fechaIsoMp(fechaCalendarioMp(new Date('2026-12-01T03:00:00Z')))).toBe('2026-12-01');
 });
 
 test('los ejemplos conservan el equipo y los permisos entregados por Laravel', () => {

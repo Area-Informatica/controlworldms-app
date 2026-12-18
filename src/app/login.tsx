@@ -6,12 +6,12 @@ import {
     Modal,
     Platform,
     Pressable,
-    ScrollView,
     StyleSheet,
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScrollConIndicador } from "@/components/ui/desplazamiento";
 import { Aviso } from "@/components/ui/basicos";
 import { Boton, BotonIcono } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -77,11 +77,10 @@ export default function Login() {
       style={{ flex: 1, backgroundColor: tema.hero }}
     >
       <StatusBar style="light" />
-      <ScrollView
+      <ScrollConIndicador
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1 }}
         bounces={false}
-        showsVerticalScrollIndicator={false}
       >
         <View
           style={[estilos.cabecera, { paddingTop: insets.top + Espacio.xxxl }]}
@@ -245,7 +244,7 @@ export default function Login() {
             </Pressable>
           ) : null}
         </View>
-      </ScrollView>
+      </ScrollConIndicador>
 
       {servidorEditable() ? (
         <ModalServidor

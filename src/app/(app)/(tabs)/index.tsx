@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
+import { ScrollConIndicador } from "@/components/ui/desplazamiento";
 import { EstadoVacio } from "@/components/ui/basicos";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
@@ -26,7 +27,7 @@ export default function Inicio() {
         titulo="Control WorldMS"
         subtitulo={`Hola, ${primerNombre(usuario?.nombre ?? "")}`}
       />
-      <ScrollView
+      <ScrollConIndicador
         contentContainerStyle={{
           padding: Espacio.lg,
           gap: Espacio.lg,
@@ -133,7 +134,7 @@ export default function Inicio() {
             mensaje="Su cuenta no tiene acceso a módulos."
           />
         ) : null}
-      </ScrollView>
+      </ScrollConIndicador>
     </View>
   );
 }

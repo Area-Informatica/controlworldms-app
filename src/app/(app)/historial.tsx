@@ -5,10 +5,10 @@ import {
     FlatList,
     Platform,
     RefreshControl,
-    ScrollView,
     View,
 } from "react-native";
 
+import { ScrollConIndicador, renderScrollConIndicador } from "@/components/ui/desplazamiento";
 import { FilaChecklist, FilaPendiente } from "@/components/filas";
 import { Aviso, Cargando, Chip, EstadoVacio } from "@/components/ui/basicos";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
@@ -59,9 +59,8 @@ export default function HistorialPestana() {
             : "Sus checklists realizados"
         }
       >
-        <ScrollView
+        <ScrollConIndicador
           horizontal
-          showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -Espacio.lg }}
           contentContainerStyle={{
             paddingHorizontal: Espacio.lg,
@@ -76,13 +75,14 @@ export default function HistorialPestana() {
               onPress={() => setFiltro(f.valor)}
             />
           ))}
-        </ScrollView>
+        </ScrollConIndicador>
       </EncabezadoPestana>
 
       {historial.cargando && locales.length === 0 ? (
         <Cargando />
       ) : (
         <FlatList
+          renderScrollComponent={renderScrollConIndicador}
           data={historial.registros}
           keyExtractor={(r) => String(r.id)}
           contentContainerStyle={{

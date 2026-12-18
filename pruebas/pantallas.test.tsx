@@ -4,16 +4,19 @@
  * comportamiento del formulario de checklist de punta a punta (hasta la cola de envío).
  */
 import {
+    act,
     fireEvent,
     render,
     screen,
     waitFor,
 } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Alert, AppState } from "react-native";
+import Storage from "expo-sqlite/kv-store";
+import { Alert, Appearance, AppState, View } from "react-native";
 
 import Camaras from "@/app/(app)/(tabs)/camaras";
 import Inicio from "@/app/(app)/(tabs)/index";
+import Perfil from "@/app/(app)/(tabs)/perfil";
 import CamaraEnVivo from "@/app/(app)/camara/[id]";
 import NuevoChecklist from "@/app/(app)/checklist/nuevo/[vehiculoId]";
 import Login from "@/app/login";
@@ -22,6 +25,8 @@ import {
     TarjetaItem,
 } from "@/components/checklist/tarjeta-item";
 import { FilaChecklist, FilaPendiente, FilaVehiculo } from "@/components/filas";
+import { Colors } from "@/constants/theme";
+import { guardarPreferenciaTema, useTheme } from "@/hooks/use-theme";
 import { api } from "@/lib/api";
 import { almacenCatalogo } from "@/lib/catalogo";
 import { RESPUESTA_VACIA } from "@/lib/checklist";
@@ -144,6 +149,42 @@ beforeEach(() => {
   mockUsuario = undefined;
   mockEnfocada = true;
   almacenRed.set({ enLinea: true });
+});
+
+describe("apariencia de la aplicación", () => {
+  test("Perfil cambia el tema global, conserva la elección y permite volver al sistema", async () => {
+    function MuestraTema() {
+      const tema = useTheme();
+      return <View testID="muestra-tema" style={{ backgroundColor: tema.background }} />;
+    }
+
+    try {
+      const vista = await render(<><Perfil /><MuestraTema /></>);
+      expect(screen.getByRole("button", { name: "Sistema", selected: true })).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Oscuro" }));
+      expect(screen.getByRole("button", { name: "Oscuro", selected: true })).toBeTruthy();
+      expect(screen.getByTestId("muestra-tema")).toHaveStyle({ backgroundColor: Colors.dark.background });
+      expect(Storage.getItemSync("tema_aplicacion")).toBe("dark");
+
+      await vista.rerender(<MuestraTema />);
+      expect(screen.getByTestId("muestra-tema")).toHaveStyle({ backgroundColor: Colors.dark.background });
+      await vista.rerender(<><Perfil /><MuestraTema /></>);
+      expect(screen.getByRole("button", { name: "Oscuro", selected: true })).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Claro" }));
+      expect(screen.getByTestId("muestra-tema")).toHaveStyle({ backgroundColor: Colors.light.background });
+      expect(Storage.getItemSync("tema_aplicacion")).toBe("light");
+
+      await fireEvent.press(screen.getByRole("button", { name: "Sistema" }));
+      const temaSistema = Colors[Appearance.getColorScheme() === "dark" ? "dark" : "light"];
+      expect(screen.getByRole("button", { name: "Sistema", selected: true })).toBeTruthy();
+      expect(screen.getByTestId("muestra-tema")).toHaveStyle({ backgroundColor: temaSistema.background });
+      expect(Storage.getItemSync("tema_aplicacion")).toBe("auto");
+    } finally {
+      await act(() => guardarPreferenciaTema("auto"));
+    }
+  });
 });
 
 describe("inicio modular y cámaras", () => {

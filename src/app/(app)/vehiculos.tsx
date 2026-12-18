@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Platform, RefreshControl, View } from "react-native";
 
+import { renderScrollConIndicador } from "@/components/ui/desplazamiento";
 import { FilaVehiculo } from "@/components/filas";
 import { Aviso, Cargando, EstadoVacio } from "@/components/ui/basicos";
 import { BotonIcono } from "@/components/ui/boton";
@@ -85,6 +86,7 @@ export default function Vehiculos() {
         )
       ) : (
         <FlatList
+          renderScrollComponent={renderScrollConIndicador}
           data={vehiculos}
           keyExtractor={(v) => String(v.id)}
           keyboardShouldPersistTaps="handled"

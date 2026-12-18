@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Texto } from '@/components/ui/texto';
 import { coloresDeTono, Espacio, Radio } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { fechaHoraLocalMp } from '@/lib/monitoreo-mp';
 import type { DisponibilidadMp } from '@/types';
 
 export function BarraDisponibilidadMp({ titulo, datos, inicio, fin, sala }: {
@@ -39,8 +40,8 @@ export function BarraDisponibilidadMp({ titulo, datos, inicio, fin, sala }: {
         ))}
       </View>
       {sala !== 'compacta' ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Espacio.sm }}>
-        <Texto variante="secundario">{inicio ?? bloques[0]?.label ?? 'Inicio del rango'}</Texto>
-        <Texto variante="secundario">{fin ?? (datos?.to ? new Date(datos.to).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : bloques.at(-1)?.label ?? 'Fin del rango')}</Texto>
+        <Texto variante="secundario">{inicio ?? (datos?.from ? fechaHoraLocalMp(datos.from) : bloques[0]?.label ?? 'Inicio del rango')}</Texto>
+        <Texto variante="secundario">{fin ?? (datos?.to ? fechaHoraLocalMp(datos.to) : bloques.at(-1)?.label ?? 'Fin del rango')}</Texto>
       </View> : null}
       {!sala ? <Texto variante="secundario">
         {datos?.expected_minutes ? `${datos.active_minutes} de ${datos.expected_minutes} minutos con lecturas · ` : ''}

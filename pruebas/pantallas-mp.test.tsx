@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Animated, StyleSheet } from 'react-native';
 
 import DetalleMp from '@/app/(app)/monitoreo-mp/[id]';
 import MonitoreoMp from '@/app/(app)/monitoreo-mp/index';
 import { api } from '@/lib/api';
-import { fechaIsoMp, inicioSemanaMp } from '@/lib/monitoreo-mp';
+import { fechaCalendarioMp, fechaIsoMp, inicioSemanaMp } from '@/lib/monitoreo-mp';
 
 const mockEquipo = {
   id: 1, device_id: 'MP-1', nombre: 'Equipo Norte', ubicacion: 'Patio', centro_costo: 'CC-A',
@@ -32,7 +33,14 @@ let mockEnLinea = true;
 let mockId: string | undefined = 'MP-1';
 let mockRoles: string[] = ['MEL'];
 let mockEnfocada = true;
+let mockHistorial = [mockEquipo.ultima_lectura];
+let mockArrastreGrafico: { activateAfterLongPress: number; onActivate: (evento: { x: number }) => void; onUpdate: (evento: { x: number; numberOfPointers: number }) => void };
 const mockConsultar = jest.fn();
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: unknown }) => children,
+  GestureHandlerRootView: ({ children }: { children: unknown }) => children,
+  usePanGesture: (gesto: typeof mockArrastreGrafico) => { mockArrastreGrafico = gesto; return gesto; },
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   Stack: { Screen: () => null },
@@ -50,10 +58,12 @@ jest.mock('@/components/monitoreo-mp/mapa', () => ({ MapaMp: ({ seleccionar, amp
     ampliar ? React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Pantalla completa', onPress: ampliar }, React.createElement(Text, null, 'Pantalla completa')) : null,
   );
 } }));
-jest.mock('@/components/monitoreo-mp/sala-control', () => ({ SalaControlMp: ({ salir }: { salir: () => void }) => {
+jest.mock('@/components/monitoreo-mp/sala-control', () => ({ SalaControlMp: ({ salir, unidad, cambiarUnidad }: { salir: () => void; unidad: string; cambiarUnidad: () => void }) => {
   const React = require('react');
   const { Pressable, Text } = require('react-native');
-  return React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Salir de sala', onPress: salir }, React.createElement(Text, null, 'Consola de sala de control'));
+  return React.createElement(React.Fragment, null,
+    React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Salir de sala', onPress: salir }, React.createElement(Text, null, 'Consola de sala de control')),
+    React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: `Unidad de sala: ${unidad}`, onPress: cambiarUnidad }));
 } }));
 jest.mock('@/lib/api', () => ({ api: jest.fn(async () => ({ data: {} })) }));
 jest.mock('@/lib/sesion', () => ({ useSesion: () => ({ usuario: { roles: mockRoles } }) }));
@@ -61,7 +71,7 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
   useConsultaMp: (ruta: string, consulta?: unknown) => {
     mockConsultar(ruta, consulta);
     const datos = ruta === '/mp/equipos' ? { equipos: [mockEquipo], puede_crear: true }
-      : ruta.endsWith('/resumen') ? { historial: [mockEquipo.ultima_lectura], promedios: { pm10: 1000, count: 1 }, disponibilidad: { uptime_percent: 90, active_minutes: 54, expected_minutes: 60, blocks: [] } }
+      : ruta.endsWith('/resumen') ? { historial: mockHistorial, promedios: { pm10: 1000, count: 1 }, disponibilidad: { uptime_percent: 90, active_minutes: 54, expected_minutes: 60, blocks: [] } }
         : ruta.endsWith('/historico-total') ? { pm10: 1000 }
           : ruta.endsWith('/availability') ? { uptime_percent: 50, active_minutes: 720, expected_minutes: 1440, blocks: [{ active: true, label: '08:00' }, { active: false, label: '20:00' }] }
             : ruta.endsWith('/observaciones') ? { data: [], page: 1, has_more: false }
@@ -70,14 +80,20 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
                 destinatarios: [{ id: 1, name: 'Persona de prueba', email: 'alertas@example.test' }],
                 alertas: mockAlertas,
               }
-                : ruta.endsWith('/weekly-report') ? { semana: { inicio: '2026-12-14', fin: '2026-12-20' }, resumen: {}, dias: [] }
-                  : ruta.endsWith('/monthly-report') ? { mes: { nombre: 'Diciembre', anio: 2026 }, resumen: {}, dias: [{ fecha: '2026-12-01', label: 'Mar 01/12', conc_mg: 0.5, conc_max_mg: 1.25, mit_pct: 95, uptime_pct: 85 }] }
+                : ruta.endsWith('/weekly-report') ? { semana: { inicio: '2026-12-14', fin: '2026-12-20' }, resumen: { conc_dia_mg: 1.25 }, dias: [
+                  { fecha: '2026-12-14', label: 'Lun 14/12', dia: { pm10_mg: 1, mit_pct: 90, uptime_pct: 90, count: 648 }, noche: { pm10_mg: 2, mit_pct: 80, uptime_pct: 80, count: 576 } },
+                  { fecha: '2026-12-15', label: 'Mar 15/12', dia: { pm10_mg: 1.5, mit_pct: 85, uptime_pct: 100, count: 720 }, noche: { pm10_mg: 3, mit_pct: 70, uptime_pct: 50, count: 360 } },
+                ] }
+                  : ruta.endsWith('/monthly-report') ? { mes: { nombre: 'Diciembre', anio: 2026 }, resumen: {}, dias: [
+                    { fecha: '2026-12-01', label: 'Mar 01/12', conc_mg: 0.5, conc_max_mg: 1.25, mit_pct: 95, uptime_pct: 85 },
+                    { fecha: '2026-12-02', label: 'Mié 02/12', conc_mg: 2, mit_pct: 80, uptime_pct: 90 },
+                  ] }
               : { equipo: mockEquipo, lecturas: [mockEquipo.ultima_lectura], capacidades: { gestionar: true, linea_base: true, ver_camara: false, gestionar_camara: true } };
     return { datos: mockEnLinea ? datos : null, error: null, cargando: false, enLinea: mockEnLinea, cargar: jest.fn() };
   },
 }));
 
-beforeEach(() => { mockAlertas = []; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
+beforeEach(() => { mockAlertas = []; mockHistorial = [mockEquipo.ultima_lectura]; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
 
 test('el listado abre el resumen y el detalle del equipo autorizado', async () => {
   const tablero = await render(<MonitoreoMp />);
@@ -143,7 +159,7 @@ test('las notas se abren y guardan en el resumen sin salir del tablero', async (
 
 test('el detalle muestra mediciones y una cabecera de monitoreo sin accesos repetidos', async () => {
   await render(<DetalleMp />);
-  expect(screen.getByRole('image', { name: 'Eficiencia del rango: 90%' })).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Eficiencia del rango: 90,0%' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Mostrar PM10' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Reporte semanal' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Reporte mensual' })).toBeTruthy();
@@ -211,34 +227,118 @@ test('la navegación inferior cambia entre monitoreo y los reportes', async () =
   await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
   expect(screen.getByRole('button', { name: 'Seleccionar mes' })).toBeTruthy();
   expect(screen.getByText('Faena Norte')).toBeTruthy();
-  expect(screen.queryByLabelText(/máximo 1,25/)).toBeNull();
+  expect(screen.queryByLabelText(/máximo \d/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Mostrar máximos diarios' }));
-  expect(screen.getByLabelText(/máximo 1,25 mg\/m³/)).toBeTruthy();
+  expect(screen.getByLabelText(`Mar 01/12: eficiencia 95%, disponibilidad 85%, máximo ${(1250).toLocaleString('es-CL')} µg/m³`)).toBeTruthy();
   expect(screen.queryByText(/Promedio:.*Máximo:/)).toBeNull();
   await fireEvent.press(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' }));
   expect(screen.getByText('Eficiencia de supresión')).toBeTruthy();
 });
 
+test('cada sección del detalle empieza con su propio indicador de desplazamiento', async () => {
+  const eventoAnimado = Animated.event;
+  const simulacion = jest.spyOn(Animated, 'event').mockImplementation((mapeo, config) => eventoAnimado(mapeo, { ...config, useNativeDriver: false }));
+  try {
+    await render(<DetalleMp />);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+    const semanal = screen.getByTestId('contenido-detalle-mp');
+    const cursor = () => StyleSheet.flatten(screen.getByTestId('cursor-desplazamiento', { includeHiddenElements: true }).props.style);
+    await fireEvent(semanal, 'layout', { nativeEvent: { layout: { width: 320, height: 400 } } });
+    await fireEvent(semanal, 'contentSizeChange', 320, 1200);
+    await fireEvent.scroll(semanal, { nativeEvent: { contentOffset: { x: 0, y: 400 }, layoutMeasurement: { width: 320, height: 400 }, contentSize: { width: 320, height: 1200 } } });
+    expect(cursor().transform[0].translateY).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+    expect(screen.getByTestId('contenido-detalle-mp')).not.toBe(semanal);
+    expect(cursor().transform[0].translateY).toBe(0);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+    const semanalRecargado = screen.getByTestId('contenido-detalle-mp');
+    expect(semanalRecargado).not.toBe(semanal);
+    await fireEvent(semanalRecargado, 'layout', { nativeEvent: { layout: { width: 320, height: 400 } } });
+    await fireEvent(semanalRecargado, 'contentSizeChange', 320, 1200);
+    expect(cursor().transform[0].translateY).toBe(0);
+    await fireEvent.scroll(semanalRecargado, { nativeEvent: { contentOffset: { x: 0, y: 400 }, layoutMeasurement: { width: 320, height: 400 }, contentSize: { width: 320, height: 1200 } } });
+    expect(cursor().transform[0].translateY).toBeGreaterThan(0);
+  } finally {
+    simulacion.mockRestore();
+  }
+});
+
+test('la unidad elegida se comparte entre el tablero, el detalle y los reportes', async () => {
+  const pantalla = await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Unidad: µg/m³' }));
+  expect(screen.getByText('Promedio 1 h · mg/m³')).toBeTruthy();
+  await pantalla.rerender(<DetalleMp />);
+  expect(screen.getByRole('button', { name: 'Unidad: mg/m³' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+  expect(screen.getAllByText('PM10 · mg/m³')).toHaveLength(2);
+  expect(screen.getByText('1,25 mg/m³')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+  expect(screen.getByText('PM10 · mg/m³')).toBeTruthy();
+  expect(screen.getByText('0,5 mg/m³')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Unidad: mg/m³' }));
+  expect(screen.getByText('PM10 · µg/m³')).toBeTruthy();
+  expect(screen.getByText('500 µg/m³')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Sala de control' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Unidad de sala: µg/m³' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Salir de sala' }));
+  expect(screen.getByRole('button', { name: 'Unidad: mg/m³' })).toBeTruthy();
+  await pantalla.rerender(<MonitoreoMp />);
+  expect(screen.getByRole('button', { name: 'Unidad: mg/m³' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Unidad: mg/m³' }));
+  expect(screen.getByRole('button', { name: 'Unidad: µg/m³' })).toBeTruthy();
+});
+
+test('los gráficos permiten recorrer las lecturas y fechas mediante una pulsación mantenida', async () => {
+  mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }, { ...mockEquipo.ultima_lectura, pm10: 3000, sensor_timestamp: '2026-12-16T12:02:00Z' }];
+  await render(<DetalleMp />);
+  await fireEvent(screen.getByTestId('area-grafico-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 184 } } });
+  expect(mockArrastreGrafico.activateAfterLongPress).toBe(250);
+  await fireEvent.press(screen.getByRole('adjustable', { name: 'Gráfico de concentración' }), { nativeEvent: { locationX: 0 } });
+  expect(screen.getByText(`PM10 ${(1000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
+  expect(screen.getAllByText('16/12/2026 09:00:00').length).toBeGreaterThanOrEqual(2);
+  await act(() => mockArrastreGrafico.onActivate({ x: 120 }));
+  expect(screen.getByText(`PM10 ${(2000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: 260, numberOfPointers: 1 }));
+  expect(screen.getByText(`PM10 ${(3000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: -15, numberOfPointers: 2 }));
+  expect(screen.getByText(`PM10 ${(3000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
+  await fireEvent(screen.getByTestId('area-grafico-reporte-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 224 } } });
+  await act(() => mockArrastreGrafico.onActivate({ x: 10 }));
+  expect(screen.getByText('01/12/2026')).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: 180, numberOfPointers: 1 }));
+  expect(screen.getByText('02/12/2026')).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: -10, numberOfPointers: 1 }));
+  expect(screen.getByText('01/12/2026')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+  await fireEvent(screen.getByTestId('disponibilidad-noche'), 'layout', { nativeEvent: { layout: { width: 240, height: 44 } } });
+  await act(() => mockArrastreGrafico.onActivate({ x: 10 }));
+  expect(screen.getByRole('button', { name: 'Lun 14/12, Turno noche, 80%', selected: true })).toBeTruthy();
+  await act(() => mockArrastreGrafico.onUpdate({ x: 180, numberOfPointers: 1 }));
+  expect(screen.getByRole('button', { name: 'Mar 15/12, Turno noche, 50%', selected: true })).toBeTruthy();
+});
+
 test('los calendarios consultan la semana y el mes elegidos y el PDF propone ese período', async () => {
-  const hoy = new Date();
+  const hoy = fechaCalendarioMp();
   const lunes = inicioSemanaMp(hoy);
-  const dia = new Date(lunes.getFullYear(), lunes.getMonth(), 1);
+  const dia = new Date(Date.UTC(lunes.getUTCFullYear(), lunes.getUTCMonth(), 1));
   await render(<DetalleMp />);
   await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Semana anterior' }));
-  const lunesAnterior = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() - 7);
+  const lunesAnterior = new Date(Date.UTC(lunes.getUTCFullYear(), lunes.getUTCMonth(), lunes.getUTCDate() - 7));
   expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunesAnterior) });
   await fireEvent.press(screen.getByRole('button', { name: 'Semana siguiente' }));
   expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunes) });
   await fireEvent.press(screen.getByRole('button', { name: 'Seleccionar fecha' }));
-  await fireEvent.press(screen.getByRole('button', { name: dia.toLocaleDateString('es-CL', { dateStyle: 'long' }) }));
+  await fireEvent.press(screen.getByRole('button', { name: dia.toLocaleDateString('es-CL', { timeZone: 'UTC', dateStyle: 'long' }) }));
   expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(inicioSemanaMp(dia)) });
   await fireEvent.press(screen.getByRole('button', { name: 'Hoy' }));
   expect(mockConsultar).toHaveBeenLastCalledWith('/mp/equipos/MP-1/weekly-report', { week_start: fechaIsoMp(lunes) });
   await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Seleccionar mes' }));
-  const febrero = new Date(hoy.getFullYear(), 1, 1);
-  await fireEvent.press(screen.getByRole('button', { name: febrero.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }) }));
+  const febrero = new Date(Date.UTC(hoy.getUTCFullYear(), 1, 1));
+  await fireEvent.press(screen.getByRole('button', { name: febrero.toLocaleDateString('es-CL', { timeZone: 'UTC', month: 'long', year: 'numeric' }) }));
   expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/monthly-report', { month: fechaIsoMp(febrero).slice(0, 7) });
   await fireEvent.press(screen.getByRole('button', { name: 'Informes PDF' }));
   expect(screen.getByDisplayValue(fechaIsoMp(febrero).slice(0, 7))).toBeTruthy();
@@ -255,8 +355,19 @@ test('el rango personalizado se edita en un panel y se aplica solo si es válido
   await fireEvent.press(screen.getByRole('button', { name: 'Aplicar rango' }));
   expect(screen.queryByLabelText('Desde (AAAA-MM-DD HH:mm)')).toBeNull();
   expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/resumen', {
-    from: new Date(2026, 11, 1, 8).toISOString(), to: new Date(2026, 11, 1, 20).toISOString(),
+    from: '2026-12-01T11:00:00.000Z', to: '2026-12-01T23:00:00.000Z',
   });
+  expect(screen.getByText('01/12/2026 08:00 al 01/12/2026 20:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Personalizado' }));
+  expect(screen.getByDisplayValue('2026-12-01 08:00')).toBeTruthy();
+  expect(screen.getByDisplayValue('2026-12-01 20:00')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Desde (AAAA-MM-DD HH:mm)'), '2026-07-18 08:00');
+  await fireEvent.changeText(screen.getByLabelText('Hasta (AAAA-MM-DD HH:mm)'), '2026-07-18 08:04');
+  await fireEvent.press(screen.getByRole('button', { name: 'Aplicar rango' }));
+  expect(mockConsultar).toHaveBeenCalledWith('/mp/equipos/MP-1/resumen', {
+    from: '2026-07-18T12:00:00.000Z', to: '2026-07-18T12:04:00.000Z',
+  });
+  expect(screen.getByText('18/07/2026 08:00 al 18/07/2026 08:04')).toBeTruthy();
 });
 
 test('sin conexión no muestra lecturas guardadas como si fueran actuales', async () => {

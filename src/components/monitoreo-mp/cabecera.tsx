@@ -7,11 +7,11 @@ import { Boton } from '@/components/ui/boton';
 import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { estadoEquipoMp, ETIQUETAS_MP } from '@/lib/monitoreo-mp';
+import { estadoEquipoMp, ETIQUETAS_MP, fechaHoraLocalMp, instanteMp, mgEnUnidadMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp } from '@/types';
 
 function tiempoDesde(fecha: string | null | undefined, ahora: number): string {
-  const ms = fecha ? new Date(fecha).getTime() : NaN;
+  const ms = instanteMp(fecha)?.getTime() ?? NaN;
   if (!Number.isFinite(ms)) return 'Sin datos';
   const segundos = Math.max(0, Math.floor((ahora - ms) / 1000));
   if (segundos < 60) return `Hace ${segundos} s`;
@@ -55,8 +55,9 @@ function DatosCabecera({ datos }: { datos: readonly (readonly [string, string | 
   );
 }
 
-export function CabeceraMonitoreoMp({ equipo, abrirPdf, cargando, proximaActualizacion }: {
+export function CabeceraMonitoreoMp({ equipo, unidad, abrirPdf, cargando, proximaActualizacion }: {
   equipo: EquipoMp;
+  unidad: UnidadMp;
   abrirPdf?: () => void;
   cargando: boolean;
   proximaActualizacion?: number | null;
@@ -85,9 +86,9 @@ export function CabeceraMonitoreoMp({ equipo, abrirPdf, cargando, proximaActuali
         ['Faena', equipo.faena],
         ['Punto', equipo.ubicacion],
         ['Partícula', ETIQUETAS_MP[equipo.particula_medida]],
-        ['Línea base', `${equipo.linea_base.toLocaleString('es-CL')} mg/m³`],
+        ['Línea base', `${mgEnUnidadMp(equipo.linea_base, unidad)?.toLocaleString('es-CL') ?? '—'} ${unidad}`],
         ['Último dato', tiempoDesde(fecha, ahora)],
-        ['Hora y fecha', new Date(ahora).toLocaleString('es-CL')],
+        ['Hora y fecha', fechaHoraLocalMp(ahora, true)],
       ]} />
       <View style={{ gap: Espacio.xs }} accessible accessibilityLabel={cargando ? 'Actualizando lecturas' : 'Actualización automática cada 60 segundos'}>
         <Texto variante="secundario" color="sobrePrimario">{cargando ? 'Actualizando lecturas…' : 'Actualización automática cada 60 s'}</Texto>
@@ -99,8 +100,9 @@ export function CabeceraMonitoreoMp({ equipo, abrirPdf, cargando, proximaActuali
   );
 }
 
-export function CabeceraReporteMp({ equipo, tipo, periodo, abrirPdf, children }: {
+export function CabeceraReporteMp({ equipo, unidad, tipo, periodo, abrirPdf, children }: {
   equipo: EquipoMp;
+  unidad: UnidadMp;
   tipo: 'semanal' | 'mensual';
   periodo: string;
   abrirPdf?: () => void;
@@ -117,9 +119,9 @@ export function CabeceraReporteMp({ equipo, tipo, periodo, abrirPdf, children }:
         ['ID del equipo', equipo.device_id],
         ['Faena', equipo.faena],
         ['Ubicación', equipo.ubicacion],
-        ['Línea base', `${equipo.linea_base.toLocaleString('es-CL')} mg/m³`],
+        ['Línea base', `${mgEnUnidadMp(equipo.linea_base, unidad)?.toLocaleString('es-CL') ?? '—'} ${unidad}`],
       ]} />
-      <Texto variante="secundario" color="sobrePrimario">Última lectura: {fecha ? new Date(fecha).toLocaleString('es-CL') : 'Sin datos'}</Texto>
+      <Texto variante="secundario" color="sobrePrimario">Última lectura: {fecha ? fechaHoraLocalMp(fecha, true) : 'Sin datos'}</Texto>
     </MarcoCabecera>
   );
 }

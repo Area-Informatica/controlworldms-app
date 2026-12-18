@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { TarjetaIncidente } from '@/components/incidentes';
 import { Aviso, Cargando, Dato, EstadoVacio, Etiqueta, Patente, Separador, Tarjeta, TituloSeccion } from '@/components/ui/basicos';
 import { Boton } from '@/components/ui/boton';
@@ -101,7 +102,7 @@ export default function FichaVehiculo() {
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <Stack.Screen options={{ title: vehiculo.patente }} />
 
-      <ScrollView
+      <ScrollConIndicador
         contentContainerStyle={{ padding: Espacio.lg, paddingBottom: 120 + insets.bottom, gap: Espacio.xl }}
         refreshControl={
           <RefreshControl refreshing={refrescando} tintColor={tema.tint} colors={[tema.tint]} onRefresh={refrescar} />
@@ -208,7 +209,7 @@ export default function FichaVehiculo() {
             ))}
           </View>
         ) : null}
-      </ScrollView>
+      </ScrollConIndicador>
 
       <View
         style={[

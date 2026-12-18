@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { Chip } from '@/components/ui/basicos';
 import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
@@ -106,7 +107,7 @@ export function ModalIncidente({ visible, inicial, catalogos, uuid, onGuardar, o
           <Boton titulo="Guardar" variante="texto" tamano="compacto" onPress={guardar} />
         </View>
 
-        <ScrollView
+        <ScrollConIndicador
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: Espacio.lg, paddingBottom: insets.bottom + Espacio.xxxl, gap: Espacio.xl }}>
           <Grupo titulo="Tipo de incidente" error={errores.tipo}>
@@ -177,7 +178,7 @@ export function ModalIncidente({ visible, inicial, catalogos, uuid, onGuardar, o
           </Grupo>
 
           <Boton titulo="Guardar incidente" onPress={guardar} tamano="grande" ancho />
-        </ScrollView>
+        </ScrollConIndicador>
       </KeyboardAvoidingView>
     </Modal>
   );

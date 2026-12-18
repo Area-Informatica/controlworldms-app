@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEven
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { CamaraMp } from '@/components/monitoreo-mp/camara';
 import { BarraDisponibilidadMp } from '@/components/monitoreo-mp/disponibilidad';
 import { GraficoMp, MiniGraficoMp } from '@/components/monitoreo-mp/grafico';
+import { MedidorEficienciaMp } from '@/components/monitoreo-mp/medidor-eficiencia';
 import { PanelRangoPersonalizadoMp, type RangoPersonalizadoMp } from '@/components/monitoreo-mp/rango-personalizado';
 import { Boton, BotonIcono } from '@/components/ui/boton';
 import { Texto } from '@/components/ui/texto';
@@ -15,8 +15,8 @@ import { ColoresParticulasMp, ColoresSalaMp, Espacio, Radio, TactilMinimo } from
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useEsquema, useTheme } from '@/hooks/use-theme';
 import { recursosDemoActivos } from '@/lib/config';
-import { fechaCorta, fechaHora, haceCuanto } from '@/lib/formato';
-import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, ETIQUETAS_MP, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
+import { haceCuanto } from '@/lib/formato';
+import { eficienciaMp, estadoConcentracionMp, estadoEquipoMp, ETIQUETAS_MP, fechaCortaMp, fechaHoraLocalMp, horaLocalMp, instanteMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types';
 
 const RANGOS = [{ clave: '1h', texto: '1 h' }, { clave: '6h', texto: '6 h' }, { clave: '24h', texto: '24 h' }, { clave: '7d', texto: '7 d' }];
@@ -185,8 +185,8 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
             <DatoSala
               titulo={particula === referencia ? 'Margen al umbral' : 'Umbral del equipo'}
               valor={particula === referencia
-                ? margenUg == null ? '—' : `${medicion(Math.abs(margenUg), 'mg/m³')} ${margenUg < 0 ? 'sobre' : 'bajo'} el umbral`
-                : `${medicion(umbralUg, 'mg/m³')} · ${ETIQUETAS_MP[referencia]}`}
+                ? margenUg == null ? '—' : `${medicion(Math.abs(margenUg), unidad)} ${margenUg < 0 ? 'sobre' : 'bajo'} el umbral`
+                : `${medicion(umbralUg, unidad)} · ${ETIQUETAS_MP[referencia]}`}
               color={particula === referencia && margenUg != null ? margenUg < 0 ? paleta.alerta : paleta.normal : undefined}
             />
           </View> : null}
@@ -196,13 +196,13 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
             <Texto variante="cuerpoMedio">Eficiencia de supresión</Texto>
             {!compacta ? <Texto variante="secundario">(1 − C / LB) × 100</Texto> : null}
           </View>
-          <MedidorEficiencia valor={eficiencia} color={colorEficiencia} />
+          <MedidorEficienciaMp valor={eficiencia} color={colorEficiencia} />
           {!compacta ? (
             <>
               <View style={estilos.fila}>
                 <DatoSala titulo={`${ETIQUETAS_MP[referencia]} promedio`} valor={medicion(promedioReferencia, unidad)} color={colorEficiencia} />
-                <DatoSala titulo="Línea base" valor={medicion(equipo.linea_base * 1000, 'mg/m³')} />
-                <DatoSala titulo="Umbral máx." valor={medicion(umbralUg, 'mg/m³')} />
+                <DatoSala titulo="Línea base" valor={medicion(equipo.linea_base * 1000, unidad)} />
+                <DatoSala titulo="Umbral máx." valor={medicion(umbralUg, unidad)} />
               </View>
               <View style={estilos.fila}>
                 <DatoSala titulo="Eficiencia histórica total" valor={porcentaje(total)} />
@@ -270,9 +270,9 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
           <BotonIcono icono="calendar-outline" etiqueta="Rango personalizado" tamano={36} onPress={() => setEditandoRango(true)} fondo={rangoRapido ? tema.surfaceAlt : tema.infoSoft} />
         </View>
       </View>
-      {!rangoRapido && 'from' in consulta ? <Texto variante="secundario">{fechaHora(consulta.from)} – {fechaHora(consulta.to)}</Texto> : null}
+      {!rangoRapido && 'from' in consulta ? <Texto variante="secundario">{fechaHoraLocalMp(consulta.from)} – {fechaHoraLocalMp(consulta.to)}</Texto> : null}
       {error ? <Texto variante="secundario">{error}</Texto> : cargando && !datos ? <Texto variante="secundario">Cargando lecturas…</Texto> : (
-        <GraficoMp lecturas={lecturas} particula={particula} particulas={campos} unidad={unidad} umbralUg={umbralUg} soloActividad sala={{
+        <GraficoMp lecturas={lecturas} particula={particula} particulas={campos} unidad={unidad} umbralUg={umbralUg} soloActividad arrastreSala={arrastre} interactivo={{
           altoGrafico,
           visibles: series,
           referencia,
@@ -343,7 +343,7 @@ function BarraSala({ equipo, unidad, cambiarUnidad, demo, compacta, cargando, pr
   const avance = proximaActualizacion ? Math.round(100 * Math.max(0, Math.min(1, 1 - (proximaActualizacion - ahora) / 60000))) : 0;
   const metadatos = (compacta
     ? [['Punto', equipo.ubicacion]]
-    : [['Faena', equipo.faena], ['Punto', equipo.ubicacion], ['Partícula', ETIQUETAS_MP[equipo.particula_medida]], ['Línea base', medicion(equipo.linea_base * 1000, 'mg/m³')]]
+    : [['Faena', equipo.faena], ['Punto', equipo.ubicacion], ['Partícula', ETIQUETAS_MP[equipo.particula_medida]], ['Línea base', medicion(equipo.linea_base * 1000, unidad)]]
   ).filter(([, valor]) => valor);
 
   return (
@@ -359,11 +359,11 @@ function BarraSala({ equipo, unidad, cambiarUnidad, demo, compacta, cargando, pr
         </View>
         <View style={estilos.reloj}>
           <Texto variante="rotulo">Último dato</Texto>
-          <Texto variante="secundarioMedio">{haceCuanto(ultima)}</Texto>
+          <Texto variante="secundarioMedio">{haceCuanto(instanteMp(ultima))}</Texto>
         </View>
         {!compacta ? <View style={estilos.reloj}>
-          <Texto variante="destacado" style={{ fontVariant: ['tabular-nums'] }}>{new Date(ahora).toLocaleTimeString('es-CL')}</Texto>
-          <Texto variante="secundario">{fechaCorta(ahora)}</Texto>
+          <Texto variante="destacado" style={{ fontVariant: ['tabular-nums'] }}>{horaLocalMp(ahora, true)}</Texto>
+          <Texto variante="secundario">{fechaCortaMp(ahora)}</Texto>
         </View> : null}
         <SegmentosSala etiqueta="Unidad de medida" opciones={UNIDADES} activa={unidad} elegir={(seleccion) => { if (seleccion !== unidad) cambiarUnidad(); }} />
       </View>
@@ -378,26 +378,6 @@ function BarraSala({ equipo, unidad, cambiarUnidad, demo, compacta, cargando, pr
       <View accessibilityRole="progressbar" accessibilityLabel="Actualización automática cada 60 segundos" accessibilityValue={{ min: 0, max: 100, now: avance }} style={{ height: 3, borderRadius: Radio.pill, backgroundColor: tema.border, overflow: 'hidden' }}>
         <View style={{ height: '100%', width: `${cargando ? 100 : avance}%`, backgroundColor: paleta.acento }} />
       </View>
-    </View>
-  );
-}
-
-function MedidorEficiencia({ valor, color }: { valor: number | null; color: string }) {
-  const tema = useTheme();
-  const arco = 'M 14 62 A 53 53 0 0 1 120 62';
-  const largo = Math.PI * 53;
-  const texto = porcentaje(valor);
-  const altoArco = 48;
-  return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`Eficiencia del rango: ${texto}`} style={{ gap: Espacio.xs }}>
-      <View style={[estilos.medidor, { height: altoArco }]}>
-        <Svg width="100%" height={altoArco} viewBox="0 0 134 66" style={StyleSheet.absoluteFill} accessible={false}>
-          <Path d={arco} fill="none" stroke={tema.border} strokeWidth={9} strokeLinecap="round" />
-          {valor != null && valor > 0 ? <Path d={arco} fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" strokeDasharray={[largo, largo]} strokeDashoffset={largo * (1 - valor / 100)} /> : null}
-        </Svg>
-        <Texto variante="destacado" style={{ color, fontVariant: ['tabular-nums'] }}>{texto}</Texto>
-      </View>
-      <Texto variante="secundario" style={{ textAlign: 'center' }}>del rango seleccionado</Texto>
     </View>
   );
 }
@@ -437,6 +417,5 @@ const estilos = StyleSheet.create({
   panel: { minWidth: 0, padding: Espacio.sm, gap: Espacio.xs, borderWidth: 1, borderRadius: Radio.md },
   fila: { flexDirection: 'row', gap: Espacio.xs },
   reloj: { alignItems: 'center' },
-  medidor: { alignItems: 'center', justifyContent: 'flex-end' },
   tarjetaParticula: { flex: 1, gap: 2, padding: Espacio.xs, paddingHorizontal: Espacio.sm },
 });

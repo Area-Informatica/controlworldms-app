@@ -8,6 +8,7 @@ import { Texto } from '@/components/ui/texto';
 import { Espacio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { api } from '@/lib/api';
+import { fechaHoraLocalMp } from '@/lib/monitoreo-mp';
 import type { ObservacionMp } from '@/types';
 
 type Pagina = { data: ObservacionMp[]; page: number; has_more: boolean };
@@ -42,7 +43,7 @@ export function ObservacionesMp({ device, alGuardar }: { device: string; alGuard
     {cargando && !datos ? <Cargando /> : null}
     {datos?.data.length === 0 ? <Texto variante="secundario">No hay observaciones registradas.</Texto> : null}
     {datos?.data.map((nota) => <Tarjeta key={nota.id}><View style={{ gap: Espacio.xs }}>
-      <Texto variante="secundario">{nota.registrada_por} · {nota.registrada_at ? new Date(nota.registrada_at).toLocaleString('es-CL') : '—'}</Texto>
+      <Texto variante="secundario">{nota.registrada_por} · {fechaHoraLocalMp(nota.registrada_at, true)}</Texto>
       <Texto>{nota.observacion}</Texto>
     </View></Tarjeta>)}
     <View style={{ flexDirection: 'row', gap: Espacio.sm, flexWrap: 'wrap' }}>

@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { QrSupervisor } from '@/components/checklist/qr-supervisor';
 import { AnilloProgreso, Aviso, EstadoVacio, Patente, Tarjeta } from '@/components/ui/basicos';
 import { Boton, type NombreIcono } from '@/components/ui/boton';
@@ -89,7 +90,7 @@ export default function ResultadoChecklist() {
 
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
-      <ScrollView
+      <ScrollConIndicador
         contentContainerStyle={{
           paddingTop: insets.top + Espacio.xxxl,
           paddingHorizontal: Espacio.lg,
@@ -136,7 +137,7 @@ export default function ResultadoChecklist() {
             El checklist cuenta con la fecha y hora en que lo terminó, aunque se envíe más tarde.
           </Aviso>
         ) : null}
-      </ScrollView>
+      </ScrollConIndicador>
 
       <View style={[estilos.pie, { paddingBottom: insets.bottom + Espacio.md, backgroundColor: tema.background }]}>
         {item.estado === 'enviado' && item.registro_id ? (

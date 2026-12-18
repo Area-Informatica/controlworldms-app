@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { QrSupervisor } from '@/components/checklist/qr-supervisor';
 import { Miniatura, TarjetaIncidente } from '@/components/incidentes';
 import { AnilloProgreso, Aviso, Cargando, Chip, Dato, EstadoVacio, Etiqueta, Patente, Separador, Tarjeta, TituloSeccion } from '@/components/ui/basicos';
@@ -48,7 +49,7 @@ export default function DetalleChecklist() {
   const visibles = filtro === 'no_cumplen' ? noCumplen : detalle.items;
 
   return (
-    <ScrollView
+    <ScrollConIndicador
       style={{ flex: 1, backgroundColor: tema.background }}
       contentContainerStyle={{ padding: Espacio.lg, paddingBottom: insets.bottom + Espacio.xxxl, gap: Espacio.xl }}
       refreshControl={
@@ -178,7 +179,7 @@ export default function DetalleChecklist() {
           <Firma titulo="Supervisor" nombre={detalle.supervisor} url={detalle.firma_supervisor_url} />
         </View>
       </View>
-    </ScrollView>
+    </ScrollConIndicador>
   );
 }
 

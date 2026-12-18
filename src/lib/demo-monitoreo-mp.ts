@@ -1,5 +1,4 @@
-import { aFecha, hora } from '@/lib/formato';
-import { eficienciaMp, fechaIsoMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, fechaCortaMp, fechaHoraMp, fechaIsoMp, horaLocalMp, instanteMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp, LecturaMp } from '@/types';
 
 type Consulta = Record<string, string | number | null | undefined>;
@@ -56,51 +55,74 @@ function serie(device: string, desde: number, hasta: number) {
       uptime_percent: Math.round(proporcion * 1000) / 10,
       active_minutes: activos,
       expected_minutes: esperados,
-      blocks: bloques.map((bloque) => ({ active: bloque.active, label: hora(bloque.tiempo) })),
+      blocks: bloques.map((bloque) => ({ active: bloque.active, label: `${fechaCortaMp(bloque.tiempo).slice(0, 5)} ${horaLocalMp(bloque.tiempo)}` })),
       from: new Date(desde).toISOString(),
       to: new Date(hasta).toISOString(),
     },
   };
 }
 
-function datosTurno(device: string, desde: Date, hasta: Date, ahora: number) {
+function datosTurno(device: string, desde: Date, hasta: Date, ahora: number, maxMinutos: number) {
   const datos = serie(device, desde.getTime(), Math.min(hasta.getTime(), ahora));
   const ug = datos.promedios.pm10;
   const maximo = datos.historial.reduce<number | null>(
     (max, punto) => punto.pm10 == null ? max : Math.max(max ?? 0, punto.pm10),
     null,
   );
+  const esperados = Math.min(maxMinutos, datos.disponibilidad.expected_minutes);
+  const activos = Math.min(esperados, datos.disponibilidad.active_minutes);
   return {
     pm10_mg: ug == null ? null : ug / 1000,
     max_mg: maximo == null ? null : maximo / 1000,
     mit_pct: eficienciaMp(ug, LINEA_BASE),
-    uptime_pct: datos.disponibilidad.expected_minutes ? datos.disponibilidad.uptime_percent : null,
+    uptime_pct: esperados ? Math.round(activos / esperados * 1000) / 10 : null,
+    active_minutes: activos,
+    expected_minutes: esperados,
     count: datos.promedios.count,
   };
 }
 
+function horaDia(fecha: Date, hora: '00' | '08' | '20'): Date {
+  const dia = fechaIsoMp(fecha);
+  const instante = fechaHoraMp(`${dia} ${hora}:00`) ?? (hora === '00' ? fechaHoraMp(`${dia} 01:00`) : null);
+  if (!instante) throw new Error('No se pudo calcular el turno de demostración.');
+  return instante;
+}
+
 function reporte(device: string, inicio: Date, semanal: boolean, ahora: number) {
-  const anio = inicio.getFullYear();
-  const mes = inicio.getMonth();
-  const dias = Array.from({ length: semanal ? 7 : new Date(anio, mes + 1, 0).getDate() }, (_, i) => {
-    const fecha = new Date(anio, mes, inicio.getDate() + i);
-    const dia = fecha.getDate();
-    const anioDia = fecha.getFullYear();
-    const mesDia = fecha.getMonth();
-    const fechaDia = { fecha: fechaIsoMp(fecha), label: fecha.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }) };
-    const manana = new Date(anioDia, mesDia, dia, 8);
-    const tarde = new Date(anioDia, mesDia, dia, 20);
-    const diaCompleto = datosTurno(device, fecha, new Date(anioDia, mesDia, dia + 1), ahora);
+  const anio = inicio.getUTCFullYear();
+  const mes = inicio.getUTCMonth();
+  const dias = Array.from({ length: semanal ? 7 : new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate() }, (_, i) => {
+    const fecha = new Date(Date.UTC(anio, mes, inicio.getUTCDate() + i));
+    const siguiente = new Date(Date.UTC(anio, mes, inicio.getUTCDate() + i + 1));
+    const fechaDia = { fecha: fechaIsoMp(fecha), label: fecha.toLocaleDateString('es-CL', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }) };
+    const manana = horaDia(fecha, '08');
+    const tarde = horaDia(fecha, '20');
+    const diaCompleto = datosTurno(device, horaDia(fecha, '00'), horaDia(siguiente, '00'), ahora, 1440);
     return {
       ...fechaDia,
-      dia: semanal ? datosTurno(device, manana, tarde, ahora) : undefined,
-      noche: semanal ? datosTurno(device, tarde, new Date(anioDia, mesDia, dia + 1, 8), ahora) : undefined,
+      dia: semanal ? datosTurno(device, manana, tarde, ahora, 720) : undefined,
+      noche: semanal ? datosTurno(device, tarde, horaDia(siguiente, '08'), ahora, 720) : undefined,
       conc_mg: diaCompleto.pm10_mg,
       conc_max_mg: diaCompleto.max_mg,
       mit_pct: diaCompleto.mit_pct,
       uptime_pct: diaCompleto.uptime_pct,
+      active_minutes: diaCompleto.active_minutes,
+      expected_minutes: diaCompleto.expected_minutes,
+      count: diaCompleto.count,
     };
   });
+
+  const sumarMinutos = (campo: 'active_minutes' | 'expected_minutes', turno?: 'dia' | 'noche') => (
+    dias.reduce((total, dia) => total + ((turno ? dia[turno] : dia)?.[campo] ?? 0), 0)
+  );
+  const activosDia = sumarMinutos('active_minutes', 'dia');
+  const activosNoche = sumarMinutos('active_minutes', 'noche');
+  const esperadosDia = sumarMinutos('expected_minutes', 'dia');
+  const esperadosNoche = sumarMinutos('expected_minutes', 'noche');
+  const activosTotal = semanal ? activosDia + activosNoche : sumarMinutos('active_minutes');
+  const esperadosTotal = semanal ? esperadosDia + esperadosNoche : sumarMinutos('expected_minutes');
+  const disponibilidad = (activos: number, esperados: number) => esperados ? Math.round(activos / esperados * 1000) / 10 : null;
 
   return {
     dias,
@@ -108,13 +130,19 @@ function reporte(device: string, inicio: Date, semanal: boolean, ahora: number) 
       linea_base_mg: LINEA_BASE,
       conc_prom_mg: promedio(dias.map((dia) => dia.conc_mg)),
       mit_promedio: promedio(dias.map((dia) => dia.mit_pct)),
-      uptime_total_pct: promedio(dias.map((dia) => dia.uptime_pct)),
+      uptime_total_pct: disponibilidad(activosTotal, esperadosTotal),
+      active_minutes_total: activosTotal,
+      expected_minutes_total: esperadosTotal,
       conc_dia_mg: promedio(dias.map((dia) => dia.dia?.pm10_mg)),
       conc_noche_mg: promedio(dias.map((dia) => dia.noche?.pm10_mg)),
       mit_dia_pct: promedio(dias.map((dia) => dia.dia?.mit_pct)),
       mit_noche_pct: promedio(dias.map((dia) => dia.noche?.mit_pct)),
-      uptime_dia_pct: promedio(dias.map((dia) => dia.dia?.uptime_pct)),
-      uptime_noche_pct: promedio(dias.map((dia) => dia.noche?.uptime_pct)),
+      uptime_dia_pct: disponibilidad(activosDia, esperadosDia),
+      uptime_noche_pct: disponibilidad(activosNoche, esperadosNoche),
+      active_minutes_dia: activosDia,
+      active_minutes_noche: activosNoche,
+      expected_minutes_dia: esperadosDia,
+      expected_minutes_noche: esperadosNoche,
     },
   };
 }
@@ -147,8 +175,8 @@ export function mostrarLecturasDemo<T>(ruta: string, consulta: Consulta, respues
     case 'resumen':
     case 'availability': {
       const rango = String(consulta.range ?? (equipo[2] === 'availability' ? '24h' : '1h'));
-      const desde = aFecha(consulta.from)?.getTime() ?? minutoActual - (HORAS[rango] ?? 1) * 60 * MINUTO;
-      const hasta = Math.min(aFecha(consulta.to)?.getTime() ?? minutoActual, minutoActual);
+      const desde = instanteMp(consulta.from)?.getTime() ?? minutoActual - (HORAS[rango] ?? 1) * 60 * MINUTO;
+      const hasta = Math.min(instanteMp(consulta.to)?.getTime() ?? minutoActual, minutoActual);
       const resumen = serie(device, desde, hasta);
       return (equipo[2] === 'availability' ? resumen.disponibilidad : resumen) as T;
     }
@@ -157,8 +185,8 @@ export function mostrarLecturasDemo<T>(ruta: string, consulta: Consulta, respues
     case 'weekly-report':
     case 'monthly-report': {
       const semanal = equipo[2] === 'weekly-report';
-      const inicio = aFecha(semanal ? consulta.week_start : `${consulta.month}-01`);
-      return inicio ? reporte(device, inicio, semanal, minutoActual) as T : respuesta;
+      const inicio = new Date(`${semanal ? consulta.week_start : `${consulta.month}-01`}T00:00:00Z`);
+      return Number.isFinite(inicio.getTime()) ? reporte(device, inicio, semanal, minutoActual) as T : respuesta;
     }
     default:
       return respuesta;

@@ -8,7 +8,7 @@ import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
-import { eficienciaMp, ETIQUETAS_MP, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, ETIQUETAS_MP, fechaHoraLocalMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types';
 
 export type ResumenHoraMp = { historial: LecturaMp[]; promedios: Record<ParticulaMp, number | null> & { count: number } };
@@ -59,9 +59,9 @@ export function ResumenEquipoMp({ equipo, unidad, abrirNotas }: {
         <Boton titulo={`Notas (${equipo.observaciones_count})`} icono="chatbox-outline" variante="secundario" onPress={abrirNotas} />
       </View>
       <Texto numberOfLines={3}>{nota?.observacion ?? 'Sin observaciones registradas.'}</Texto>
-      {nota ? <Texto variante="secundario">{nota.registrada_por}{nota.registrada_at ? ` · ${new Date(nota.registrada_at).toLocaleString('es-CL')}` : ''}</Texto> : null}
+      {nota ? <Texto variante="secundario">{nota.registrada_por}{nota.registrada_at ? ` · ${fechaHoraLocalMp(nota.registrada_at, true)}` : ''}</Texto> : null}
     </View>
     <Texto variante="secundario">Alertas: {equipo.alertas_activas ? 'Activadas' : 'Desactivadas'}</Texto>
-    <Texto variante="secundario">Última lectura: {ultimaLectura ? new Date(ultimaLectura).toLocaleString('es-CL') : 'Sin datos'}</Texto>
+    <Texto variante="secundario">Última lectura: {ultimaLectura ? fechaHoraLocalMp(ultimaLectura, true) : 'Sin datos'}</Texto>
   </View>;
 }

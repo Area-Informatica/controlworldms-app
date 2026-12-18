@@ -8,20 +8,26 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { useEsquema, useTheme } from '@/hooks/use-theme';
+import { useEsquema, usePreferenciaTema, useTheme } from '@/hooks/use-theme';
 import { ProveedorSesion, useSesion } from '@/lib/sesion';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function Raiz() {
+  const preferencia = usePreferenciaTema();
   const [fuentesListas, errorFuentes] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
   });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') Appearance.setColorScheme(preferencia);
+  }, [preferencia]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -60,7 +66,7 @@ function Navegacion({ fuentesListas }: { fuentesListas: boolean }) {
           border: tema.border,
         },
       }}>
-      <StatusBar style="auto" />
+      <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={!!usuario}>
           <Stack.Screen name="(app)" />

@@ -11,7 +11,7 @@ import { Espacio } from '@/constants/theme';
 import { cabecerasAuth } from '@/lib/api';
 import { urlApi } from '@/lib/config';
 import { abrirPdf } from '@/lib/documentos';
-import { fechaIsoMp, semanaIsoMp } from '@/lib/monitoreo-mp';
+import { fechaCalendarioMp, fechaIsoMp, semanaIsoMp } from '@/lib/monitoreo-mp';
 
 type Tipo = 'semanal' | 'mensual';
 
@@ -63,7 +63,7 @@ export function InformesMp({ device, tipoInicial, fechaInicial }: { device: stri
       <Campo rotulo={`Período ${indice + 1} (${tipoPeriodo})`} autoCapitalize="characters" value={periodo} onChangeText={(texto) => setPeriodos((actual) => actual.map((p, i) => i === indice ? texto : p))} />
       {periodos.length > 1 ? <Boton titulo="Quitar período" variante="texto" onPress={() => setPeriodos((actual) => actual.filter((_, i) => i !== indice))} /> : null}
     </View></Tarjeta>)}
-    {periodos.length < 6 ? <Boton titulo="Agregar período" variante="secundario" onPress={() => setPeriodos((actual) => [...actual, periodoDe(tipo, new Date())])} /> : null}
+    {periodos.length < 6 ? <Boton titulo="Agregar período" variante="secundario" onPress={() => setPeriodos((actual) => [...actual, periodoDe(tipo, fechaCalendarioMp())])} /> : null}
     {mensaje ? <Aviso tono={mensaje.error ? 'danger' : 'success'}>{mensaje.texto}</Aviso> : null}
     <Boton titulo="Descargar informes" onPress={descargar} cargando={ocupado} />
   </View>;

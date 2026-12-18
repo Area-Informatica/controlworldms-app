@@ -17,22 +17,22 @@ export function SelectorPeriodoMp({ tipo, fecha, elegir, cerrar }: {
   cerrar: () => void;
 }) {
   const tema = useTheme();
-  const [mesVisible, setMesVisible] = useState(() => new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+  const [mesVisible, setMesVisible] = useState(() => new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), 1)));
   const semanal = tipo === 'semanal';
-  const anio = mesVisible.getFullYear();
-  const mes = mesVisible.getMonth();
-  const inicioMes = new Date(anio, mes, 1);
-  const primerDia = (inicioMes.getDay() + 6) % 7;
-  const cantidadDias = new Date(anio, mes + 1, 0).getDate();
+  const anio = mesVisible.getUTCFullYear();
+  const mes = mesVisible.getUTCMonth();
+  const inicioMes = new Date(Date.UTC(anio, mes, 1));
+  const primerDia = (inicioMes.getUTCDay() + 6) % 7;
+  const cantidadDias = new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate();
   const lunes = fechaIsoMp(inicioSemanaMp(fecha));
   const opciones = semanal
-    ? Array.from({ length: primerDia + cantidadDias }, (_, indice) => indice < primerDia ? null : new Date(anio, mes, indice - primerDia + 1))
-    : Array.from({ length: 12 }, (_, indice) => new Date(anio, indice, 1));
+    ? Array.from({ length: primerDia + cantidadDias }, (_, indice) => indice < primerDia ? null : new Date(Date.UTC(anio, mes, indice - primerDia + 1)))
+    : Array.from({ length: 12 }, (_, indice) => new Date(Date.UTC(anio, indice, 1)));
 
   function mover(paso: number) {
     setMesVisible((actual) => semanal
-      ? new Date(actual.getFullYear(), actual.getMonth() + paso, 1)
-      : new Date(actual.getFullYear() + paso, 0, 1));
+      ? new Date(Date.UTC(actual.getUTCFullYear(), actual.getUTCMonth() + paso, 1))
+      : new Date(Date.UTC(actual.getUTCFullYear() + paso, 0, 1)));
   }
 
   return (
@@ -41,7 +41,7 @@ export function SelectorPeriodoMp({ tipo, fecha, elegir, cerrar }: {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Espacio.xs }}>
           <BotonIcono icono="chevron-back" etiqueta={semanal ? 'Mes anterior del calendario' : 'Año anterior'} onPress={() => mover(-1)} />
           <Texto variante="cuerpoMedio" style={{ textAlign: 'center', flex: 1, textTransform: 'capitalize' }}>
-            {semanal ? inicioMes.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }) : anio}
+            {semanal ? inicioMes.toLocaleDateString('es-CL', { timeZone: 'UTC', month: 'long', year: 'numeric' }) : anio}
           </Texto>
           <BotonIcono icono="chevron-forward" etiqueta={semanal ? 'Mes siguiente del calendario' : 'Año siguiente'} onPress={() => mover(1)} />
         </View>
@@ -52,12 +52,12 @@ export function SelectorPeriodoMp({ tipo, fecha, elegir, cerrar }: {
             if (!opcion) return <View key={indice} style={{ width: ancho }} />;
             const seleccionada = semanal
               ? fechaIsoMp(inicioSemanaMp(opcion)) === lunes
-              : opcion.getMonth() === fecha.getMonth() && anio === fecha.getFullYear();
+              : opcion.getUTCMonth() === fecha.getUTCMonth() && anio === fecha.getUTCFullYear();
             return (
               <Pressable
                 key={fechaIsoMp(opcion)}
                 accessibilityRole="button"
-                accessibilityLabel={opcion.toLocaleDateString('es-CL', semanal ? { dateStyle: 'long' } : { month: 'long', year: 'numeric' })}
+                accessibilityLabel={opcion.toLocaleDateString('es-CL', semanal ? { timeZone: 'UTC', dateStyle: 'long' } : { timeZone: 'UTC', month: 'long', year: 'numeric' })}
                 accessibilityState={{ selected: seleccionada }}
                 onPress={() => elegir(opcion)}
                 style={({ pressed }) => ({
@@ -70,7 +70,7 @@ export function SelectorPeriodoMp({ tipo, fecha, elegir, cerrar }: {
                 })}
               >
                 <Texto variante="cuerpoMedio" color={seleccionada ? 'acento' : 'texto'} style={{ textTransform: 'capitalize' }}>
-                  {semanal ? opcion.getDate() : opcion.toLocaleDateString('es-CL', { month: 'short' })}
+                  {semanal ? opcion.getUTCDate() : opcion.toLocaleDateString('es-CL', { timeZone: 'UTC', month: 'short' })}
                 </Texto>
               </Pressable>
             );

@@ -8,6 +8,7 @@ type Compartido = { value: number; set: (valor: number) => void; get: () => numb
 const mockValores: Compartido[] = [];
 let mockPellizco: { onUpdate: (evento: { scaleChange: number; focalX: number; focalY: number }) => void };
 let mockArrastre: { onActivate: () => void; onUpdate: (evento: { translationX: number; translationY: number }) => void };
+let mockArrastreGrafico: { block?: unknown };
 const mockConsultas: unknown[] = [];
 
 jest.mock('react-native-reanimated', () => {
@@ -30,7 +31,11 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
   usePinchGesture: (gesto: typeof mockPellizco) => { mockPellizco = gesto; return gesto; },
-  usePanGesture: (gesto: typeof mockArrastre) => { mockArrastre = gesto; return gesto; },
+  usePanGesture: (gesto: typeof mockArrastre & { activateAfterLongPress?: number; block?: unknown }) => {
+    if (gesto.activateAfterLongPress) mockArrastreGrafico = gesto;
+    else mockArrastre = gesto;
+    return gesto;
+  },
   useSimultaneousGestures: () => ({}),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
@@ -56,6 +61,7 @@ test('la sala muestra el rango seleccionado y permite ampliar, desplazar y resta
   const aplicarConsulta = jest.fn();
   await render(<SalaControlMp equipo={equipo} unidad="µg/m³" consulta={{ range: '24h' }} cambiarUnidad={jest.fn()} aplicarConsulta={aplicarConsulta} verCamara={false} salir={salir} />);
   expect(mockConsultas).toContainEqual({ range: '24h' });
+  expect(mockArrastreGrafico.block).toBe(mockArrastre);
   expect(screen.getByText('Eficiencia de supresión')).toBeTruthy();
   expect(screen.getByText('Disponibilidad del equipo')).toBeTruthy();
   expect(screen.queryByText('Cámara en vivo')).toBeNull();
@@ -89,7 +95,7 @@ test('la sala alterna entre tres vistas y la alternativa prioriza la tendencia c
 
   expect(screen.getByText('Máximo del rango')).toBeTruthy();
   expect(screen.getByText('Eficiencia histórica total')).toBeTruthy();
-  expect(screen.getByTestId('area-grafico-sala').props.style.height).toBeGreaterThanOrEqual(140);
+  expect(screen.getByTestId('area-grafico-mp').props.style.height).toBeGreaterThanOrEqual(140);
   await fireEvent.press(screen.getByRole('button', { name: 'Mostrar PM2.5' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Serie PM10' }));
   mockValores[0].value = 2;
@@ -117,7 +123,7 @@ test('la sala alterna entre tres vistas y la alternativa prioriza la tendencia c
   expect(screen.getByText('Eficiencia histórica total')).toBeTruthy();
   expect(screen.getByText(/^Cámara( en vivo)?$/)).toBeTruthy();
   expect(screen.getByRole('adjustable', { name: 'Gráfico de concentración' })).toBeTruthy();
-  expect(screen.getByTestId('area-grafico-sala').props.style.height).toBeGreaterThanOrEqual(220);
+  expect(screen.getByTestId('area-grafico-mp').props.style.height).toBeGreaterThanOrEqual(220);
   expect(screen.getByRole('button', { name: 'Serie PM10', selected: true })).toBeTruthy();
   const contenido = JSON.stringify(sala.toJSON());
   expect(contenido.indexOf('Tendencia del rango seleccionado')).toBeLessThan(contenido.indexOf('Eficiencia de supresión'));
@@ -139,7 +145,7 @@ test('las tres vistas ocupan el ancho útil aunque el tablero sea más alto que 
     const tablero = screen.getByTestId('tablero-sala');
     const anchoInicial = Number(StyleSheet.flatten(tablero.props.style).width);
     const altoContenido = anchoInicial * 2.4;
-    const altoGrafico = screen.getByTestId('area-grafico-sala').props.style.height;
+    const altoGrafico = screen.getByTestId('area-grafico-mp').props.style.height;
     await fireEvent(tablero, 'layout', { nativeEvent: { layout: { width: anchoInicial, height: altoContenido } } });
 
     const estilo = StyleSheet.flatten(screen.getByTestId('tablero-sala').props.style);
@@ -149,7 +155,7 @@ test('las tres vistas ocupan el ancho útil aunque el tablero sea más alto que 
     expect(anchoAjustado * escala).toBeCloseTo(anchoVisor);
     expect(altoContenido * escala).toBeLessThanOrEqual(altoVisor);
     expect(Number(estilo.left) + (anchoAjustado - anchoVisor) / 2).toBeCloseTo(0);
-    expect(screen.getByTestId('area-grafico-sala').props.style.height).toBe(altoGrafico);
+    expect(screen.getByTestId('area-grafico-mp').props.style.height).toBe(altoGrafico);
 
     await fireEvent.press(screen.getByRole('button', { name: `Cambiar a vista ${siguiente}` }));
   }

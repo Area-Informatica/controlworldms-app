@@ -2,14 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Constants from "expo-constants";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 
-import { Etiqueta, Separador, Tarjeta } from "@/components/ui/basicos";
+import { ScrollConIndicador } from "@/components/ui/desplazamiento";
+import { Chip, Etiqueta, Separador, Tarjeta } from "@/components/ui/basicos";
 import { Boton, type NombreIcono } from "@/components/ui/boton";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
 import { Espacio, Fuentes } from "@/constants/theme";
-import { useTheme } from "@/hooks/use-theme";
+import { guardarPreferenciaTema, usePreferenciaTema, useTheme, type PreferenciaTema } from "@/hooks/use-theme";
 import { useCatalogo } from "@/lib/catalogo";
 import { sincronizar, useCola } from "@/lib/cola";
 import { estadoDemoRecursos, guardarDemoRecursos, obtenerServidor } from "@/lib/config";
@@ -19,8 +20,15 @@ import { puedeAccederModulo } from "@/lib/modulos";
 import { useEnLinea } from "@/lib/red";
 import { useSesion } from "@/lib/sesion";
 
+const OPCIONES_TEMA: { valor: PreferenciaTema; texto: string }[] = [
+  { valor: "auto", texto: "Sistema" },
+  { valor: "light", texto: "Claro" },
+  { valor: "dark", texto: "Oscuro" },
+];
+
 export default function Perfil() {
   const tema = useTheme();
+  const preferenciaTema = usePreferenciaTema();
   const { usuario, salir } = useSesion();
   const enLinea = useEnLinea();
   const { catalogo, actualizadoEn, actualizando } = useCatalogo();
@@ -42,6 +50,14 @@ export default function Perfil() {
       setDemo(estadoDemoRecursos());
     } catch {
       Alert.alert("Demostración", "No se pudo guardar la preferencia en este teléfono.");
+    }
+  }
+
+  function cambiarTema(preferencia: PreferenciaTema) {
+    try {
+      guardarPreferenciaTema(preferencia);
+    } catch {
+      Alert.alert("Apariencia", "No se pudo guardar la preferencia en este teléfono.");
     }
   }
 
@@ -91,7 +107,7 @@ export default function Perfil() {
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <EncabezadoPestana titulo="Perfil" />
 
-      <ScrollView
+      <ScrollConIndicador
         contentContainerStyle={{
           paddingHorizontal: Espacio.lg,
           paddingBottom: Espacio.xxxl,
@@ -257,6 +273,21 @@ export default function Perfil() {
         <View style={{ gap: Espacio.sm }}>
           <Texto variante="rotulo">Aplicación</Texto>
           <Tarjeta relleno={0}>
+            <View style={{ padding: Espacio.lg, gap: Espacio.sm }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: Espacio.md }}>
+                <Ionicons name="contrast-outline" size={22} color={tema.tint} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Texto variante="cuerpoMedio">Apariencia</Texto>
+                  <Texto variante="secundario">Sistema sigue la configuración del teléfono.</Texto>
+                </View>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Espacio.sm }}>
+                {OPCIONES_TEMA.map(({ valor, texto }) => (
+                  <Chip key={valor} texto={texto} activo={preferenciaTema === valor} onPress={() => cambiarTema(valor)} />
+                ))}
+              </View>
+            </View>
+            <Separador />
             <Opcion
               icono="server-outline"
               titulo="Servidor"
@@ -300,7 +331,7 @@ export default function Perfil() {
           cargando={saliendo}
           ancho
         />
-      </ScrollView>
+      </ScrollConIndicador>
     </View>
   );
 }

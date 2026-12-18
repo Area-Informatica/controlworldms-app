@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { renderScrollConIndicador } from "@/components/ui/desplazamiento";
 import { ModalFirma } from "@/components/checklist/modal-firma";
 import { ModalIncidente } from "@/components/checklist/modal-incidente";
 import {
@@ -780,6 +781,7 @@ export default function NuevoChecklist() {
       />
 
       <FlatList
+        renderScrollComponent={renderScrollConIndicador}
         ref={lista}
         data={items}
         keyExtractor={claveItem}

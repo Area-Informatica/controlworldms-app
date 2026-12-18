@@ -7,7 +7,7 @@ import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio, TactilMinimo } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
-import { aFecha, fechaCorta, fechaHora, hora } from '@/lib/formato';
+import { fechaCortaMp, fechaHoraLocalMp, horaLocalMp, mgEnUnidadMp, type UnidadMp } from '@/lib/monitoreo-mp';
 
 type Alerta = {
   id: number;
@@ -32,14 +32,14 @@ function medida(valor: number | null, decimales: number, unidad: string) {
 }
 
 function horaExacta(valor: string | null) {
-  return aFecha(valor)?.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) ?? '—';
+  return horaLocalMp(valor, true);
 }
 
-export function AlertasMp({ device }: { device: string }) {
+export function AlertasMp({ device, unidad }: { device: string; unidad: UnidadMp }) {
   const tema = useTheme();
   const { datos, error, cargando, cargar } = useConsultaMp<Respuesta>(`/mp/equipos/${encodeURIComponent(device)}/alertas`, { limit: LIMITE_ALERTAS });
   const particula = datos?.equipo.particula_label ?? 'PM10';
-  const lineaBase = medida(datos?.equipo.linea_base_mg ?? null, 1, ' mg/m³');
+  const lineaBase = medida(mgEnUnidadMp(datos?.equipo.linea_base_mg, unidad), 1, ` ${unidad}`);
 
   return (
     <View style={estilos.contenido}>
@@ -58,7 +58,7 @@ export function AlertasMp({ device }: { device: string }) {
             <>
               <View style={[estilos.lista, { backgroundColor: tema.border, borderColor: tema.border }]}>
                 {datos.alertas.map((alerta) => (
-                  <FilaAlerta key={alerta.id} alerta={alerta} particula={particula} lineaBase={lineaBase} />
+                  <FilaAlerta key={alerta.id} alerta={alerta} particula={particula} lineaBase={lineaBase} unidad={unidad} />
                 ))}
               </View>
               <Texto variante="secundario">Hasta {LIMITE_ALERTAS} alertas recientes. Cada alerta corresponde a una hora bajo el umbral de eficiencia.</Texto>
@@ -70,16 +70,19 @@ export function AlertasMp({ device }: { device: string }) {
   );
 }
 
-function FilaAlerta({ alerta, particula, lineaBase }: { alerta: Alerta; particula: string; lineaBase: string }) {
+function FilaAlerta({ alerta, particula, lineaBase, unidad }: { alerta: Alerta; particula: string; lineaBase: string; unidad: UnidadMp }) {
   const tema = useTheme();
   const [abierta, setAbierta] = useState(false);
-  const inicio = fechaHora(alerta.hora_inicio);
-  const mismoDia = fechaCorta(alerta.hora_inicio) === fechaCorta(alerta.hora_fin);
-  const fin = mismoDia ? hora(alerta.hora_fin) : fechaHora(alerta.hora_fin);
+  const inicio = fechaHoraLocalMp(alerta.hora_inicio);
+  const mismoDia = fechaCortaMp(alerta.hora_inicio) === fechaCortaMp(alerta.hora_fin);
+  const fin = mismoDia ? horaLocalMp(alerta.hora_fin) : fechaHoraLocalMp(alerta.hora_fin);
   const eficiencia = alerta.eficiencia_pct;
   const colorEficiencia = eficiencia == null ? tema.textSecondary
     : eficiencia >= 60 ? tema.warning : eficiencia >= 30 ? tema.orange : tema.danger;
   const umbral = `Umbral: ${medida(alerta.umbral_pct, 0, '%')}`;
+  const promedio = unidad === 'µg/m³' && alerta.prom_ug != null
+    ? alerta.prom_ug : mgEnUnidadMp(alerta.prom_mg ?? (alerta.prom_ug == null ? null : alerta.prom_ug / 1000), unidad);
+  const concentracion = (valor: number | null, decimales = 3) => medida(valor, unidad === 'mg/m³' ? decimales : 1, ` ${unidad}`);
   const tarjeta = [estilos.tarjeta, { backgroundColor: tema.surface, borderColor: tema.border }];
 
   return (
@@ -101,20 +104,20 @@ function FilaAlerta({ alerta, particula, lineaBase }: { alerta: Alerta; particul
         </View>
         <View style={estilos.resumenFila}>
           <Texto variante="secundario">{umbral}</Texto>
-          <Texto variante="secundario">{particula} prom. {medida(alerta.prom_mg, 2, ' mg/m³')}</Texto>
+          <Texto variante="secundario">{particula} prom. {concentracion(promedio, 2)}</Texto>
           <Texto variante="secundario">{alerta.lecturas_count} {alerta.lecturas_count === 1 ? 'lectura' : 'lecturas'}</Texto>
         </View>
       </Pressable>
       {abierta ? (
         <View style={[estilos.detalle, { backgroundColor: tema.surfaceAlt, borderColor: tema.border }]}>
-          <DatoAlerta titulo="Bloque evaluado" valor={`${hora(alerta.hora_inicio)} – ${hora(alerta.hora_fin)}`} style={tarjeta} />
-          <DatoAlerta titulo={`${particula} promedio`} valor={medida(alerta.prom_mg, 3, ' mg/m³')} nota={medida(alerta.prom_ug, 1, ' µg/m³')} style={tarjeta} />
-          <DatoAlerta titulo="Máximo del bloque" valor={medida(alerta.max_mg, 3, ' mg/m³')} nota={horaExacta(alerta.max_at)} style={tarjeta} />
+          <DatoAlerta titulo="Bloque evaluado" valor={`${horaLocalMp(alerta.hora_inicio)} – ${horaLocalMp(alerta.hora_fin)}`} style={tarjeta} />
+          <DatoAlerta titulo={`${particula} promedio`} valor={concentracion(promedio)} style={tarjeta} />
+          <DatoAlerta titulo="Máximo del bloque" valor={concentracion(mgEnUnidadMp(alerta.max_mg, unidad))} nota={horaExacta(alerta.max_at)} style={tarjeta} />
           <DatoAlerta titulo="Eficiencia calculada" valor={medida(eficiencia, 2, '%')} nota={umbral} color={colorEficiencia} style={tarjeta} />
-          <DatoAlerta titulo="Enviada" valor={alerta.sent_at ? `${fechaCorta(alerta.sent_at)} ${horaExacta(alerta.sent_at)}` : '—'} style={tarjeta} />
+          <DatoAlerta titulo="Enviada" valor={fechaHoraLocalMp(alerta.sent_at, true)} style={tarjeta} />
           <View style={tarjeta}>
             <Texto variante="rotulo">Contexto de cálculo</Texto>
-            <Texto variante="secundario">C ({particula}) = {medida(alerta.prom_mg, 3, ' mg/m³')}</Texto>
+            <Texto variante="secundario">C ({particula}) = {concentracion(promedio)}</Texto>
             <Texto variante="secundario">Línea base actual: {lineaBase}</Texto>
             <Texto variante="secundario">(1 − C/LB) × 100</Texto>
           </View>

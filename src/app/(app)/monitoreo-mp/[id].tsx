@@ -1,25 +1,28 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { Pressable, RefreshControl, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { CamaraMp } from '@/components/monitoreo-mp/camara';
 import { CabeceraMonitoreoMp } from '@/components/monitoreo-mp/cabecera';
 import { BarraDisponibilidadMp } from '@/components/monitoreo-mp/disponibilidad';
 import { GraficoMp, MiniGraficoMp } from '@/components/monitoreo-mp/grafico';
 import { InformesMp } from '@/components/monitoreo-mp/informes';
+import { MedidorEficienciaMp } from '@/components/monitoreo-mp/medidor-eficiencia';
 import { PanelMp } from '@/components/monitoreo-mp/panel';
 import { PanelRangoPersonalizadoMp, type RangoPersonalizadoMp } from '@/components/monitoreo-mp/rango-personalizado';
 import { ReporteMp } from '@/components/monitoreo-mp/reporte';
 import { SalaControlMp } from '@/components/monitoreo-mp/sala-control';
-import { AnilloProgreso, Aviso, Cargando, Etiqueta, Tarjeta } from '@/components/ui/basicos';
+import { Aviso, Cargando, Etiqueta, Tarjeta } from '@/components/ui/basicos';
 import { Boton } from '@/components/ui/boton';
 import { Texto } from '@/components/ui/texto';
-import { Espacio, Radio } from '@/constants/theme';
+import { coloresDeTono, Espacio, Radio, type Tono } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
+import { useUnidadMp } from '@/hooks/use-unidad-mp';
 import { recursosDemoActivos } from '@/lib/config';
-import { eficienciaMp, estadoConcentracionMp, ETIQUETAS_MP, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
+import { eficienciaMp, estadoConcentracionMp, ETIQUETAS_MP, fechaCalendarioMp, fechaHoraLocalMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import { useSesion } from '@/lib/sesion';
 import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types';
 
@@ -38,29 +41,29 @@ export default function DetalleMp() {
   const insets = useSafeAreaInsets();
   const { datos, error, cargando, enLinea, cargar, proximaActualizacion } = useConsultaMp<Detalle>(ruta);
   const [seccion, setSeccion] = useState<Seccion>('monitoreo');
-  const [unidad, setUnidad] = useState<UnidadMp>('µg/m³');
+  const { unidad, cambiarUnidad } = useUnidadMp();
   const [sala, setSala] = useState(false);
   const [rango, setRango] = useState('6h');
   const [personalizado, setPersonalizado] = useState<RangoPersonalizadoMp | null>(null);
   const [informe, setInforme] = useState<{ tipo: 'semanal' | 'mensual'; fecha: Date } | null>(null);
-  const [fechasReporte, setFechasReporte] = useState(() => ({ semanal: new Date(), mensual: new Date() }));
-  const contenido = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [fechasReporte, setFechasReporte] = useState(() => ({ semanal: fechaCalendarioMp(), mensual: fechaCalendarioMp() }));
+  const contenido = useRef<ComponentRef<typeof ScrollConIndicador>>(null);
 
   function cambiarSeccion(destino: Seccion) {
-    setSeccion(destino);
-    contenido.current?.scrollTo({ y: 0, animated: false });
+    if (destino === seccion) contenido.current?.scrollTo({ y: 0, animated: false });
+    else setSeccion(destino);
   }
 
   return <View style={{ flex: 1, backgroundColor: tema.background }}>
   <Stack.Screen options={{ headerShown: !sala }} />
-  {sala && datos && enLinea ? <SalaControlMp equipo={datos.equipo} unidad={unidad} consulta={personalizado ?? { range: rango }} cambiarUnidad={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} aplicarConsulta={(consulta) => {
+  {sala && datos && enLinea ? <SalaControlMp equipo={datos.equipo} unidad={unidad} consulta={personalizado ?? { range: rango }} cambiarUnidad={cambiarUnidad} aplicarConsulta={(consulta) => {
     if ('range' in consulta) {
       setRango(consulta.range);
       setPersonalizado(null);
     } else {
       setPersonalizado(consulta);
     }
-  }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollView ref={contenido} style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
+  }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollConIndicador key={`${device}/${seccion}`} ref={contenido} testID="contenido-detalle-mp" style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
     {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(false)} /> : null}
     {demo ? <Aviso titulo="Lecturas de demostración" /> : null}
     {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
@@ -68,13 +71,15 @@ export default function DetalleMp() {
     {cargando && !datos ? <Cargando /> : null}
     {datos && enLinea ? <>
       {seccion === 'monitoreo' ? <>
-        <CabeceraMonitoreoMp equipo={datos.equipo} cargando={cargando} proximaActualizacion={proximaActualizacion} abrirPdf={esSalaDeControl || demo ? undefined : () => setInforme({ tipo: 'semanal', fecha: new Date() })} />
+        <CabeceraMonitoreoMp equipo={datos.equipo} unidad={unidad} cargando={cargando} proximaActualizacion={proximaActualizacion} abrirPdf={esSalaDeControl || demo ? undefined : () => setInforme({ tipo: 'semanal', fecha: fechaCalendarioMp() })} />
         <Boton titulo="Sala de control" variante="secundario" icono="expand-outline" onPress={() => setSala(true)} />
-        <MonitoreoEquipo equipo={datos.equipo} lecturas={datos.lecturas} unidad={unidad} cambiarUnidad={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} verCamara={datos.capacidades.ver_camara} rango={rango} setRango={setRango} personalizado={personalizado} setPersonalizado={setPersonalizado} />
+        <MonitoreoEquipo equipo={datos.equipo} lecturas={datos.lecturas} unidad={unidad} cambiarUnidad={cambiarUnidad} verCamara={datos.capacidades.ver_camara} rango={rango} setRango={setRango} personalizado={personalizado} setPersonalizado={setPersonalizado} />
       </> : !esSalaDeControl ? (
         <ReporteMp
           key={seccion}
           equipo={datos.equipo}
+          unidad={unidad}
+          cambiarUnidad={cambiarUnidad}
           tipo={seccion}
           fechaElegida={fechasReporte[seccion]}
           cambiarFecha={(fecha) => setFechasReporte((actual) => ({ ...actual, [seccion]: fecha }))}
@@ -82,7 +87,7 @@ export default function DetalleMp() {
         />
       ) : null}
     </> : null}
-  </ScrollView>}
+  </ScrollConIndicador>}
   {informe && !sala && !esSalaDeControl && !demo && enLinea && datos ? (
     <PanelMp titulo="Informes PDF" subtitulo={datos.equipo.nombre} cerrar={() => setInforme(null)}>
       <InformesMp device={device} tipoInicial={informe.tipo} fechaInicial={informe.fecha} />
@@ -101,20 +106,34 @@ function MonitoreoEquipo({ equipo, lecturas, unidad, cambiarUnidad, verCamara, r
   const [editandoRango, setEditandoRango] = useState(false);
   const [soloActividad, setSoloActividad] = useState(true);
   const [particulaElegida, setParticula] = useState<ParticulaMp | null>(null);
-  const particula = particulaElegida && equipo.parametros_visibles.includes(particulaElegida) ? particulaElegida : equipo.particula_medida;
+  const referencia = equipo.particula_medida;
+  const particula = particulaElegida && equipo.parametros_visibles.includes(particulaElegida) ? particulaElegida : referencia;
+  const [seriesVisibles, setSeriesVisibles] = useState<ParticulaMp[]>([referencia]);
   const ruta = `/mp/equipos/${encodeURIComponent(equipo.device_id)}`;
   const { datos, error, cargando, cargar } = useConsultaMp<Resumen>(`${ruta}/resumen`, personalizado ?? { range: rango });
   const historico = useConsultaMp<Record<ParticulaMp, number | null>>(`${ruta}/historico-total`, undefined, 900000);
-  const eficiencia = eficienciaMp(datos?.promedios[equipo.particula_medida], equipo.linea_base);
-  const eficienciaHistorica = eficienciaMp(historico.datos?.[equipo.particula_medida], equipo.linea_base);
-  const textoEficiencia = eficiencia == null ? '—' : `${eficiencia.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
+  const promedioReferencia = datos?.promedios[referencia];
+  const eficiencia = eficienciaMp(promedioReferencia, equipo.linea_base);
+  const eficienciaHistorica = eficienciaMp(historico.datos?.[referencia], equipo.linea_base);
   const tonoEficiencia = eficiencia == null ? 'neutral' : eficiencia >= 85 ? 'success' : eficiencia >= 80 ? 'warning' : 'danger';
   const maximo = datos?.historial.reduce<number | null>((max, l) => l[particula] == null ? max : max == null ? Number(l[particula]) : Math.max(max, Number(l[particula])), null);
-  const estado = estadoConcentracionMp(equipo.ultima_lectura?.[particula], particula === equipo.particula_medida, equipo.linea_base);
+  const promedio = datos?.promedios[particula];
+  const umbralUg = equipo.linea_base * 200;
+  const margen = promedio == null ? null : umbralUg - promedio;
+  const esReferencia = particula === referencia;
+  const estado = estadoConcentracionMp(equipo.ultima_lectura?.[particula], esReferencia, equipo.linea_base);
+  const medicion = (valor: number | null | undefined) => valor == null ? '—' : `${valorMp(valor, unidad)} ${unidad}`;
+  const margenTexto = margen == null ? '—' : `${medicion(Math.abs(margen))} ${margen >= 0 ? 'bajo' : 'sobre'} el umbral`;
+
+  function mostrarParticula(campo: ParticulaMp) {
+    setParticula(campo);
+    setSeriesVisibles([campo]);
+  }
+
   return <View style={{ gap: Espacio.md }}>
     <Boton titulo={`Unidad: ${unidad}`} variante="secundario" onPress={cambiarUnidad} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>
-      {equipo.parametros_visibles.map((p) => <Boton key={p} titulo={ETIQUETAS_MP[p]} variante={particula === p ? 'primario' : 'secundario'} tamano="compacto" onPress={() => setParticula(p)} />)}
+      {equipo.parametros_visibles.map((p) => <Boton key={p} titulo={ETIQUETAS_MP[p]} variante={particula === p ? 'primario' : 'secundario'} tamano="compacto" onPress={() => mostrarParticula(p)} />)}
     </View>
     <Tarjeta><View style={{ gap: Espacio.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'space-between', gap: Espacio.sm }}>
@@ -122,47 +141,49 @@ function MonitoreoEquipo({ equipo, lecturas, unidad, cambiarUnidad, verCamara, r
         <Etiqueta texto={estado} tono={estado === 'Normal' ? 'success' : estado === 'En límite' ? 'warning' : estado === 'Sobre umbral' ? 'danger' : 'neutral'} />
       </View>
       <Texto variante="titulo" style={{ fontSize: 34, lineHeight: 44 }}>{valorMp(equipo.ultima_lectura?.[particula], unidad)} <Texto color="secundario">{unidad}</Texto></Texto>
-      <MiniGraficoMp lecturas={datos?.historial ?? []} particula={particula} />
+      <MiniGraficoMp lecturas={datos?.historial ?? []} particula={particula} color={tema.info} aspecto={2.8} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>
-        <IndicadorMp titulo="Promedio del rango" valor={`${valorMp(datos?.promedios[particula], unidad)} ${unidad}`} />
-        <IndicadorMp titulo="Máximo del rango" valor={`${valorMp(maximo, unidad)} ${unidad}`} />
+        <IndicadorMp titulo="Máximo del rango" valor={medicion(maximo)} />
+        <IndicadorMp titulo="Promedio del rango" valor={medicion(promedio)} />
       </View>
-      <Texto>Partícula de referencia: {ETIQUETAS_MP[equipo.particula_medida]}</Texto>
-      <Texto>Línea base: {equipo.linea_base.toLocaleString('es-CL')} mg/m³</Texto>
-      <Texto>Umbral de concentración: {(equipo.linea_base * 0.2).toLocaleString('es-CL', { maximumFractionDigits: 2 })} mg/m³</Texto>
-      {particula === equipo.particula_medida && equipo.ultima_lectura?.[particula] != null ? <Texto>Margen al umbral: {(equipo.linea_base * 0.2 - Number(equipo.ultima_lectura[particula]) / 1000).toLocaleString('es-CL', { maximumFractionDigits: 2 })} mg/m³</Texto> : <Texto variante="secundario">El umbral aplica solo a la partícula de referencia.</Texto>}
+      <View style={{ flexDirection: 'row' }}>
+        <IndicadorMp titulo={esReferencia ? 'Margen al umbral' : 'Umbral del equipo'}
+          valor={esReferencia ? margenTexto : `${medicion(umbralUg)} · ${ETIQUETAS_MP[referencia]}`}
+          tono={esReferencia && margen != null ? margen >= 0 ? 'success' : 'danger' : 'neutral'} />
+      </View>
     </View></Tarjeta>
     <Tarjeta><View style={{ gap: Espacio.md }}>
-      <Texto variante="subtitulo">Eficiencia de supresión</Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Espacio.md }}>
-        <View accessible accessibilityRole="image" accessibilityLabel={`Eficiencia del rango: ${textoEficiencia}`}>
-          <AnilloProgreso porcentaje={eficiencia ?? 0} tamano={98} grosor={8} tono={tonoEficiencia}>
-            <Texto variante="destacado">{textoEficiencia}</Texto>
-          </AnilloProgreso>
-        </View>
-        <View style={{ flexGrow: 1, gap: Espacio.xs }}>
-          <Texto variante="cuerpoMedio">Eficiencia del rango · {ETIQUETAS_MP[equipo.particula_medida]}</Texto>
-          <Texto variante="secundario">Histórica: {eficienciaHistorica == null ? '—' : `${eficienciaHistorica.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`}</Texto>
-          <Texto variante="secundario">Lecturas en el rango: {datos?.promedios.count ?? '—'}</Texto>
-        </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: Espacio.sm }}>
+        <Texto variante="subtitulo">Eficiencia de supresión</Texto>
+        <Texto variante="secundario">(1 − C / LB) × 100</Texto>
       </View>
-      <BarraDisponibilidadMp titulo="Disponibilidad del rango" datos={datos?.disponibilidad} />
+      <MedidorEficienciaMp valor={eficiencia} color={coloresDeTono(tema, tonoEficiencia).texto} alto={106} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>
+        <IndicadorMp titulo={`${ETIQUETAS_MP[referencia]} promedio`} valor={medicion(promedioReferencia)} tono={tonoEficiencia} />
+        <IndicadorMp titulo="Umbral máximo" valor={medicion(umbralUg)} />
+        <IndicadorMp titulo="Eficiencia histórica total" valor={eficienciaHistorica == null ? '—' : `${eficienciaHistorica.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`} />
+        <IndicadorMp titulo="Lecturas del rango" valor={datos?.promedios.count?.toLocaleString('es-CL') ?? '—'} />
+      </View>
+      <View style={{ borderTopWidth: 1, borderTopColor: tema.border, paddingTop: Espacio.md }}>
+        <BarraDisponibilidadMp titulo="Disponibilidad del rango" datos={datos?.disponibilidad} />
+      </View>
     </View></Tarjeta>
     {verCamara ? <Tarjeta><CamaraMp device={equipo.device_id} automatica /></Tarjeta> : null}
     <Texto variante="subtitulo">PM promedio del rango</Texto>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>{equipo.parametros_visibles.map((p) => <Tarjeta key={p} etiqueta={`Mostrar ${ETIQUETAS_MP[p]}`} onPress={() => setParticula(p)} relleno={Espacio.sm} style={{ flexGrow: 1, width: '46%', borderColor: particula === p ? tema.tint : tema.border }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>{equipo.parametros_visibles.map((p) => <Tarjeta key={p} etiqueta={`Mostrar ${ETIQUETAS_MP[p]}`} onPress={() => mostrarParticula(p)} relleno={Espacio.sm} style={{ flexGrow: 1, width: '46%', borderColor: particula === p ? tema.tint : tema.border }}>
       <Texto variante="cuerpoMedio">{ETIQUETAS_MP[p]}{particula === p ? ' · En pantalla' : ''}</Texto>
       <Texto variante="secundario">Actual: {valorMp(equipo.ultima_lectura?.[p], unidad)} {unidad}</Texto>
       <MiniGraficoMp lecturas={datos?.historial ?? []} particula={p} />
       <Texto variante="secundario">Promedio: {valorMp(datos?.promedios[p], unidad)} {unidad}</Texto>
     </Tarjeta>)}</View>
+    <Tarjeta><View style={{ gap: Espacio.md }}>
     <Texto variante="subtitulo">Tendencia del rango seleccionado</Texto>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>
-      {(['1h', '6h', '24h', '7d'] as const).map((r) => <Boton key={r} titulo={r} variante={!personalizado && rango === r ? 'primario' : 'secundario'} tamano="compacto" onPress={() => { setRango(r); setPersonalizado(null); }} />)}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.xs }}>
+      {([['1h', '1 h'], ['6h', '6 h'], ['24h', '24 h'], ['7d', '7 d']] as const).map(([r, texto]) => <Boton key={r} titulo={texto} variante={!personalizado && rango === r ? 'primario' : 'secundario'} tamano="compacto" onPress={() => { setRango(r); setPersonalizado(null); }} />)}
       <Boton titulo="Personalizado" icono="calendar-outline" variante={personalizado ? 'primario' : 'secundario'} tamano="compacto" onPress={() => setEditandoRango(true)} />
     </View>
     {personalizado ? (
-      <Texto variante="secundario">{new Date(personalizado.from).toLocaleString('es-CL')} al {new Date(personalizado.to).toLocaleString('es-CL')}</Texto>
+      <Texto variante="secundario">{fechaHoraLocalMp(personalizado.from)} al {fechaHoraLocalMp(personalizado.to)}</Texto>
     ) : null}
     {editandoRango ? <PanelRangoPersonalizadoMp aplicado={personalizado} cerrar={() => setEditandoRango(false)} guardar={(nuevo) => {
       setPersonalizado(nuevo);
@@ -171,22 +192,30 @@ function MonitoreoEquipo({ equipo, lecturas, unidad, cambiarUnidad, verCamara, r
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Texto>Solo tramos con actividad</Texto><Switch accessibilityLabel="Solo tramos con actividad" value={soloActividad} onValueChange={setSoloActividad} trackColor={{ true: tema.tint }} /></View>
     {cargando && !datos ? <Cargando /> : null}
     {error ? <Aviso tono="danger" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
-    {datos ? <Tarjeta>
+    {datos ? (
       <GraficoMp
         lecturas={datos.historial}
         particula={particula}
         unidad={unidad}
-        umbralUg={particula === equipo.particula_medida ? equipo.linea_base * 0.2 * 1000 : undefined}
+        particulas={equipo.parametros_visibles}
+        umbralUg={umbralUg}
         soloActividad={soloActividad}
+        interactivo={{
+          altoGrafico: 184,
+          referencia,
+          visibles: seriesVisibles,
+          alternar: (campo) => setSeriesVisibles((actuales) => actuales.includes(campo) ? actuales.filter((p) => p !== campo) : [...actuales, campo]),
+        }}
       />
-    </Tarjeta> : null}
+    ) : null}
+    </View></Tarjeta>
     <Texto variante="subtitulo">Registro de lecturas · últimas 20</Texto>
     {lecturas.length === 0 ? <Texto variante="secundario">No hay lecturas registradas.</Texto> : (
       <Tarjeta relleno={0} style={{ overflow: 'hidden' }}>
         <Texto variante="rotulo" style={{ padding: Espacio.sm, backgroundColor: tema.surfaceAlt }}>Fecha y concentraciones · {unidad}</Texto>
         {lecturas.map((lectura, indice) => (
           <View key={`${lectura.sensor_timestamp}-${indice}`} style={{ gap: Espacio.xs, padding: Espacio.sm, borderTopWidth: 1, borderTopColor: tema.border }}>
-            <Texto variante="secundarioMedio">{lectura.sensor_timestamp ? new Date(lectura.sensor_timestamp).toLocaleString('es-CL') : '—'}</Texto>
+            <Texto variante="secundarioMedio">{fechaHoraLocalMp(lectura.sensor_timestamp, true)}</Texto>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.md }}>
               {equipo.parametros_visibles.map((p) => (
                 <View key={p}>
@@ -202,10 +231,11 @@ function MonitoreoEquipo({ equipo, lecturas, unidad, cambiarUnidad, verCamara, r
   </View>;
 }
 
-function IndicadorMp({ titulo, valor }: { titulo: string; valor: string }) {
+function IndicadorMp({ titulo, valor, tono = 'neutral' }: { titulo: string; valor: string; tono?: Tono }) {
   const tema = useTheme();
-  return <View style={{ flex: 1, minWidth: 110, gap: Espacio.xs, backgroundColor: tema.surfaceAlt, borderRadius: Radio.sm, padding: Espacio.sm }}>
+  const color = coloresDeTono(tema, tono);
+  return <View style={{ flex: 1, minWidth: 110, gap: Espacio.xs, backgroundColor: color.fondo, borderRadius: Radio.sm, padding: Espacio.sm }}>
     <Texto variante="secundario">{titulo}</Texto>
-    <Texto variante="cuerpoMedio">{valor}</Texto>
+    <Texto variante="destacado" style={{ color: tono === 'neutral' ? tema.text : color.texto }}>{valor}</Texto>
   </View>;
 }

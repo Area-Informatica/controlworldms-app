@@ -4,12 +4,12 @@ import { StatusBar } from "expo-status-bar";
 import {
     Pressable,
     RefreshControl,
-    ScrollView,
     StyleSheet,
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScrollConIndicador } from "@/components/ui/desplazamiento";
 import { FilaChecklist, FilaPendiente } from "@/components/filas";
 import {
     Aviso,
@@ -53,10 +53,9 @@ export default function Inicio() {
   );
 
   return (
-    <ScrollView
+    <ScrollConIndicador
       style={{ flex: 1, backgroundColor: tema.background }}
       contentContainerStyle={{ paddingBottom: Espacio.xxxl }}
-      showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={historial.refrescando}
@@ -223,9 +222,8 @@ export default function Inicio() {
                 onPress: () => router.navigate("/vehiculos"),
               }}
             />
-            <ScrollView
+            <ScrollConIndicador
               horizontal
-              showsHorizontalScrollIndicator={false}
               style={{ marginHorizontal: -Espacio.lg }}
               contentContainerStyle={{
                 paddingHorizontal: Espacio.lg,
@@ -252,7 +250,7 @@ export default function Inicio() {
                   </Texto>
                 </Pressable>
               ))}
-            </ScrollView>
+            </ScrollConIndicador>
           </View>
         ) : null}
 
@@ -297,7 +295,7 @@ export default function Inicio() {
           )}
         </View>
       </View>
-    </ScrollView>
+    </ScrollConIndicador>
   );
 }
 

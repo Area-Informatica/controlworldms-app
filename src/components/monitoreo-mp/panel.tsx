@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScrollConIndicador } from '@/components/ui/desplazamiento';
 import { BotonIcono } from '@/components/ui/boton';
 import { Texto } from '@/components/ui/texto';
 import { Espacio, Radio } from '@/constants/theme';
@@ -21,6 +23,7 @@ export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, c
 
   return (
     <Modal transparent statusBarTranslucent={completo} navigationBarTranslucent={completo} animationType={completo ? 'fade' : 'slide'} onRequestClose={volver ?? cerrar}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: tema.overlay }}
@@ -45,12 +48,13 @@ export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, c
             <BotonIcono icono={completo ? 'contract-outline' : 'close'} etiqueta={`Cerrar ${titulo.toLocaleLowerCase('es-CL')}`} onPress={cerrar} />
           </View>
           {completo ? <View style={{ flex: 1 }}>{children}</View> : (
-            <ScrollView key={titulo} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+            <ScrollConIndicador key={titulo} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {children}
-            </ScrollView>
+            </ScrollConIndicador>
           )}
         </View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

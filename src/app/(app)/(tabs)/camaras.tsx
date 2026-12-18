@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, SectionList, View } from "react-native";
 
+import { renderScrollConIndicador } from "@/components/ui/desplazamiento";
 import { Aviso, EstadoVacio } from "@/components/ui/basicos";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -108,6 +109,7 @@ export default function Camaras() {
         </View>
       ) : null}
       <SectionList
+        renderScrollComponent={renderScrollConIndicador}
         sections={secciones}
         keyExtractor={(camara) => String(camara.id)}
         stickySectionHeadersEnabled={false}

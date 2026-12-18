@@ -11,9 +11,11 @@ import { AlertasMp } from '@/components/monitoreo-mp/alertas';
 import { Boton } from '@/components/ui/boton';
 import { Campo } from '@/components/ui/campo';
 import { Texto } from '@/components/ui/texto';
+import { renderScrollConIndicador } from '@/components/ui/desplazamiento';
 import { Espacio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useTheme } from '@/hooks/use-theme';
+import { useUnidadMp } from '@/hooks/use-unidad-mp';
 import { recursosDemoActivos } from '@/lib/config';
 import { estadoEquipoMp, ETIQUETAS_MP, filtrarEquiposMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp } from '@/types';
@@ -26,7 +28,7 @@ export default function MonitoreoMp() {
   const enfocada = useIsFocused();
   const { datos, error, cargando, enLinea, cargar } = useConsultaMp<{ equipos: EquipoMp[] }>('/mp/equipos');
   const [busqueda, setBusqueda] = useState('');
-  const [unidad, setUnidad] = useState<UnidadMp>('µg/m³');
+  const { unidad, cambiarUnidad } = useUnidadMp();
   const [mapaVisible, setMapaVisible] = useState(true);
   const [mapaInteractivo, setMapaInteractivo] = useState(false);
   const [panel, setPanel] = useState<PanelTablero | null>(null);
@@ -45,6 +47,7 @@ export default function MonitoreoMp() {
   return (
     <View style={{ flex: 1, backgroundColor: tema.background }}>
       <FlatList
+        renderScrollComponent={renderScrollConIndicador}
         data={equipos}
         keyExtractor={(item) => String(item.id)}
         initialNumToRender={8}
@@ -64,7 +67,7 @@ export default function MonitoreoMp() {
             ) : null}
             <Texto variante="secundario">{conectados} equipos en línea · Actualización cada 60 segundos</Texto>
             <Campo icono="search-outline" placeholder="Buscar equipo, ubicación o centro" accessibilityLabel="Buscar equipo" value={busqueda} onChangeText={setBusqueda} />
-            <Boton titulo={`Unidad: ${unidad}`} variante="secundario" onPress={() => setUnidad(unidad === 'µg/m³' ? 'mg/m³' : 'µg/m³')} />
+            <Boton titulo={`Unidad: ${unidad}`} variante="secundario" onPress={cambiarUnidad} />
           </View>
         }
         ListEmptyComponent={cargando && !datos ? <Cargando /> : enLinea && !error ? <EstadoVacio icono="cloud-outline" titulo={busqueda ? 'Sin resultados' : 'Sin equipos disponibles'} mensaje={busqueda ? 'Pruebe con otra búsqueda.' : 'No hay equipos activos disponibles para su cuenta.'} /> : undefined}
@@ -97,7 +100,7 @@ export default function MonitoreoMp() {
           ) : panel.tipo === 'notas' ? (
             <ObservacionesMp device={equipoSeleccionado.device_id} alGuardar={cargar} />
           ) : (
-            <AlertasMp device={equipoSeleccionado.device_id} />
+            <AlertasMp device={equipoSeleccionado.device_id} unidad={unidad} />
           )}
         </PanelMp>
       ) : null}
