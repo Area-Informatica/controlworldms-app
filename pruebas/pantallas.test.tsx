@@ -216,6 +216,29 @@ describe("apariencia de la aplicación", () => {
 });
 
 describe("inicio modular y cámaras", () => {
+  test("el saludo de Inicio se actualiza según la hora local", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date(2026, 11, 21, 11, 59));
+      const pantalla = await render(<Inicio />);
+      expect(screen.getByText("Buenos días, Ellian")).toBeTruthy();
+
+      await act(() => jest.advanceTimersByTime(60000));
+      expect(screen.getByText("Buenas tardes, Ellian")).toBeTruthy();
+
+      jest.setSystemTime(new Date(2026, 11, 21, 18, 59));
+      await act(() => jest.advanceTimersByTime(60000));
+      expect(screen.getByText("Buenas noches, Ellian")).toBeTruthy();
+
+      jest.setSystemTime(new Date(2026, 11, 22, 5, 59));
+      await act(() => jest.advanceTimersByTime(60000));
+      expect(screen.getByText("Buenos días, Ellian")).toBeTruthy();
+      await pantalla.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("Monitoreo MP aparece solo para cuentas autorizadas y abre la ruta del módulo", async () => {
     mockUsuario = { id: 1, nombre: "Usuario", email: "usuario@example.com", foto_url: null, roles: [], modulos: ["monitoreo_mp"] };
     await render(<Inicio />);

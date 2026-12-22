@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 
 import { Aviso, Cargando, EstadoVacio, Etiqueta, Tarjeta } from '@/components/ui/basicos';
 import { MapaMp, type VistaMapaMp } from '@/components/monitoreo-mp/mapa';
+import type { ControlGraficoMp } from '@/components/monitoreo-mp/grafico';
 import { ObservacionesMp } from '@/components/monitoreo-mp/observaciones';
 import { PanelMp } from '@/components/monitoreo-mp/panel';
 import { ResumenEquipoMp, type DatosResumenMp, type RangoResumenMp } from '@/components/monitoreo-mp/resumen-equipo';
@@ -17,7 +18,7 @@ import { Espacio } from '@/constants/theme';
 import { useConsultaMp } from '@/hooks/use-consulta-mp';
 import { useEsquema, useTheme } from '@/hooks/use-theme';
 import { useUnidadMp } from '@/hooks/use-unidad-mp';
-import { estadoEquipoMp, filtrarEquiposMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
+import { estadoEquipoMp, ETIQUETAS_MP, filtrarEquiposMp, valorMp, type UnidadMp } from '@/lib/monitoreo-mp';
 import type { EquipoMp } from '@/types';
 
 type PanelTablero = { tipo: 'mapa' } | { tipo: 'resumen' | 'alertas' | 'notas'; equipoId: string };
@@ -34,6 +35,7 @@ export default function MonitoreoMp() {
   const [panel, setPanel] = useState<PanelTablero | null>(null);
   const [rangoResumen, setRangoResumen] = useState<RangoResumenMp>('1h');
   const vistaMapa = useRef<VistaMapaMp | null>(null);
+  const graficoResumen = useRef<ControlGraficoMp>(null);
   const equipos = filtrarEquiposMp(datos?.equipos ?? [], busqueda).sort((a, b) => (a.centro_costo ?? '').localeCompare(b.centro_costo ?? '', 'es') || a.nombre.localeCompare(b.nombre, 'es'));
   const conectados = (datos?.equipos ?? []).filter((e) => estadoEquipoMp(e.ultima_lectura?.sensor_timestamp) === 'En línea').length;
   const equipoSeleccionado = panel && panel.tipo !== 'mapa' ? datos?.equipos.find((equipo) => equipo.device_id === panel.equipoId) : undefined;
@@ -62,7 +64,7 @@ export default function MonitoreoMp() {
         refreshControl={<RefreshControl enabled={!mapaInteractivo} refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}
         ListHeaderComponent={
           <View style={{ gap: Espacio.md, marginBottom: Espacio.md }}>
-            <Texto variante="titulo">Material particulado</Texto>
+            <Texto variante="titulo" color="acento">Equipos de monitoreo</Texto>
             {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
             {error ? <Aviso tono="danger" titulo="No se pudo actualizar" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
             <Boton titulo={mapaVisible ? 'Ocultar mapa' : 'Ver mapa'} variante="secundario" onPress={() => { setMapaVisible(!mapaVisible); setMapaInteractivo(false); }} />
@@ -92,11 +94,12 @@ export default function MonitoreoMp() {
           subtitulo={equipoSeleccionado.nombre}
           cerrar={cerrarPanel}
           cabeceraMarca
+          alTocar={panel.tipo === 'resumen' ? () => graficoResumen.current?.limpiarSeleccion() : undefined}
           volver={panel.tipo === 'resumen' ? undefined : () => abrirResumen(equipoSeleccionado.device_id)}
         >
           {panel.tipo === 'resumen' ? (
             <View style={{ gap: Espacio.sm }}>
-              <ResumenEquipoMp key={equipoSeleccionado.device_id} equipo={equipoSeleccionado} unidad={unidad} rango={rangoResumen} cambiarRango={setRangoResumen} abrirNotas={() => setPanel({ tipo: 'notas', equipoId: equipoSeleccionado.device_id })} />
+              <ResumenEquipoMp key={equipoSeleccionado.device_id} equipo={equipoSeleccionado} unidad={unidad} rango={rangoResumen} cambiarRango={setRangoResumen} referenciaGrafico={graficoResumen} abrirNotas={() => setPanel({ tipo: 'notas', equipoId: equipoSeleccionado.device_id })} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.sm }}>
                 <Boton titulo="Historial de alertas" variante="secundario" tamano="compacto" style={{ flexGrow: 1 }} onPress={() => setPanel({ tipo: 'alertas', equipoId: equipoSeleccionado.device_id })} />
                 <Boton titulo="Ver detalle" tamano="compacto" style={{ flexGrow: 1 }} onPress={() => router.push({ pathname: '/monitoreo-mp/[id]', params: { id: equipoSeleccionado.device_id } })} />
@@ -128,7 +131,7 @@ function FichaEquipo({ equipo, unidad, abrir }: {
         <Texto variante="secundario">{equipo.ubicacion || equipo.device_id}</Texto>
         <View style={{ gap: Espacio.xs }}>
           <Texto variante="secundario">Promedio 1 h · {unidad}</Texto>
-          <Texto variante="cuerpoMedio">PM10 · {valorMp(resumen.datos?.promedios.pm10, unidad)}</Texto>
+          <Texto variante="cuerpoMedio">{ETIQUETAS_MP[equipo.particula_medida]} · {valorMp(resumen.datos?.promedios[equipo.particula_medida], unidad)}</Texto>
           {resumen.error ? <Texto variante="secundario">No se pudo cargar el promedio.</Texto> : null}
         </View>
         <Boton titulo="Ver resumen" variante="secundario" onPress={abrir} />

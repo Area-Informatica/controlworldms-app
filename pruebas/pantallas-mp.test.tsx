@@ -9,6 +9,7 @@ import { guardarPreferenciaTema } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import * as config from '@/lib/config';
 import { fechaCalendarioMp, fechaIsoMp, inicioSemanaMp } from '@/lib/monitoreo-mp';
+import type { EquipoMp, LecturaMp } from '@/types';
 
 const mockEquipo = {
   id: 1, device_id: 'MP-1', nombre: 'Equipo Norte', ubicacion: 'Patio', centro_costo: 'CC-A',
@@ -16,7 +17,7 @@ const mockEquipo = {
   lat: null, lng: null, particula_medida: 'pm10', parametros_visibles: ['pm10'], linea_base: 10,
   alertas_activas: true, alertas_umbral_pct: 80, ultima_lectura: { sensor_timestamp: '2026-12-16T12:00:00Z', pm1: null, pm25: null, pm4: null, pm10: 1000, tsp_average: null },
   observaciones_count: 0, ultima_observacion: null,
-};
+} satisfies EquipoMp;
 const alertaHistorica = {
   id: 1,
   hora_inicio: '2026-12-16T12:00:00Z',
@@ -36,9 +37,10 @@ let mockEnLinea = true;
 let mockId: string | undefined = 'MP-1';
 let mockRoles: string[] = ['MEL'];
 let mockEnfocada = true;
-let mockHistorial = [mockEquipo.ultima_lectura];
-let mockEquipoActual = mockEquipo;
+let mockHistorial: LecturaMp[] = [mockEquipo.ultima_lectura];
+let mockEquipoActual: EquipoMp = mockEquipo;
 let mockRangos: Record<string, { pm10: number | null; disponibilidad: number }> = {};
+let mockCargaRangos: Record<string, 'inicial' | 'cargando' | 'error'> = {};
 let mockArrastreGrafico: { activateAfterLongPress: number; onActivate: (evento: { x: number }) => void; onUpdate: (evento: { x: number; numberOfPointers: number }) => void };
 const mockConsultar = jest.fn();
 jest.mock('react-native-gesture-handler', () => ({
@@ -75,12 +77,14 @@ jest.mock('@/lib/sesion', () => ({ useSesion: () => ({ usuario: { roles: mockRol
 jest.mock('@/hooks/use-consulta-mp', () => ({
   useConsultaMp: (ruta: string, consulta?: unknown) => {
     mockConsultar(ruta, consulta);
-    const rango = mockRangos[(consulta as { range?: string } | undefined)?.range ?? ''];
+    const rangoSolicitado = (consulta as { range?: string } | undefined)?.range ?? '';
+    const rango = mockRangos[rangoSolicitado];
+    const fase = ruta.endsWith('/resumen') ? mockCargaRangos[rangoSolicitado] : undefined;
     const datos = ruta === '/mp/equipos' ? { equipos: [mockEquipoActual], puede_crear: true }
       : ruta.endsWith('/resumen') ? { historial: mockHistorial, promedios: { pm10: rango ? rango.pm10 : 1000, pm25: 500, count: 1 }, disponibilidad: { uptime_percent: rango?.disponibilidad ?? 90, active_minutes: 54, expected_minutes: 60, blocks: [{ active: true, label: '08:00' }, { active: false, label: '09:00' }] } }
         : ruta.endsWith('/historico-total') ? { pm10: 1000 }
           : ruta.endsWith('/availability') ? { uptime_percent: 50, active_minutes: 720, expected_minutes: 1440, blocks: [{ active: true, label: '08:00' }, { active: false, label: '20:00' }] }
-            : ruta.endsWith('/observaciones') ? { data: [], page: 1, has_more: false }
+            : ruta.endsWith('/observaciones') ? { data: mockEquipoActual.ultima_observacion ? [mockEquipoActual.ultima_observacion] : [], page: 1, has_more: false }
               : ruta.endsWith('/alertas') ? {
                 equipo: { particula_label: 'PM10', linea_base_mg: 10 },
                 destinatarios: [{ id: 1, name: 'Persona de prueba', email: 'alertas@example.test' }],
@@ -95,11 +99,11 @@ jest.mock('@/hooks/use-consulta-mp', () => ({
                     { fecha: '2026-12-02', label: 'Mié 02/12', conc_mg: 2, mit_pct: 80, uptime_pct: 90 },
                   ] }
               : { equipo: mockEquipo, lecturas: [mockEquipo.ultima_lectura], capacidades: { gestionar: true, linea_base: true, ver_camara: false, gestionar_camara: true } };
-    return { datos: mockEnLinea ? datos : null, error: null, cargando: false, enLinea: mockEnLinea, cargar: jest.fn() };
+    return { datos: mockEnLinea && !fase ? datos : null, error: fase === 'error' ? 'No se pudo consultar el rango.' : null, cargando: fase === 'cargando', enLinea: mockEnLinea, cargar: jest.fn() };
   },
 }));
 
-beforeEach(() => { mockAlertas = []; mockEquipoActual = mockEquipo; mockRangos = {}; mockHistorial = [mockEquipo.ultima_lectura]; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
+beforeEach(() => { mockAlertas = []; mockEquipoActual = mockEquipo; mockRangos = {}; mockCargaRangos = {}; mockHistorial = [mockEquipo.ultima_lectura]; mockEnLinea = true; mockId = 'MP-1'; mockEnfocada = true; mockRoles = ['MEL']; jest.clearAllMocks(); });
 
 test('el listado abre el resumen y el detalle del equipo autorizado', async () => {
   const tablero = await render(<MonitoreoMp />);
@@ -127,7 +131,7 @@ test('el listado abre el resumen y el detalle del equipo autorizado', async () =
   expect(screen.getByRole('header', { name: 'Resumen del equipo' })).toBeTruthy();
 });
 
-test('el resumen prioriza PM10 y actualiza concentración, eficiencia y disponibilidad según el rango', async () => {
+test('el resumen prioriza la partícula configurada y actualiza concentración, eficiencia y disponibilidad según el rango', async () => {
   mockEquipoActual = { ...mockEquipo, parametros_visibles: ['pm10', 'pm25', 'pm1'] };
   mockRangos = { '1h': { pm10: 1000, disponibilidad: 90 }, '6h': { pm10: 2000, disponibilidad: 75 }, '24h': { pm10: 3000, disponibilidad: 50 } };
   mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }];
@@ -174,6 +178,74 @@ test('el resumen conserva el margen del contenido y reserva el borde del panel p
   expect(pista()).toHaveStyle({ right: 2, opacity: 1 });
 });
 
+test('el detalle de un punto se cierra al tocar fuera del gráfico y se sustituye al elegir otro punto', async () => {
+  mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }];
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  const grafico = screen.getByTestId('area-grafico-mp');
+  const seleccion = screen.getByRole('adjustable', { name: 'Gráfico de concentración' });
+  await fireEvent(grafico, 'layout', { nativeEvent: { layout: { width: 240, height: 140 } } });
+
+  await fireEvent.press(seleccion, { nativeEvent: { locationX: 0 } });
+  expect(screen.getByText('Eficiencia: 90%')).toBeTruthy();
+  await fireEvent(screen.getByLabelText('Disponibilidad, 90%'), 'touchStart', { nativeEvent: {} });
+  expect(screen.queryByText('Eficiencia: 90%')).toBeNull();
+
+  await fireEvent.press(seleccion, { nativeEvent: { locationX: 240 } });
+  expect(screen.getByText('Eficiencia: 80%')).toBeTruthy();
+  await fireEvent(grafico, 'touchStart', { nativeEvent: {} });
+  await fireEvent.press(seleccion, { nativeEvent: { locationX: 0 } });
+  expect(screen.getByText('Eficiencia: 90%')).toBeTruthy();
+  expect(screen.queryByText('Eficiencia: 80%')).toBeNull();
+  await fireEvent(screen.getByRole('header', { name: 'Resumen del equipo' }), 'touchStart', { nativeEvent: {} });
+  expect(screen.queryByText(/^Eficiencia: /)).toBeNull();
+});
+
+test('el resumen conserva la altura de las mediciones mientras espera las lecturas de otro rango', async () => {
+  mockRangos = { '1h': { pm10: 1000, disponibilidad: 90 }, '6h': { pm10: 2000, disponibilidad: 75 } };
+  const tablero = await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  const mediciones = () => screen.getByTestId('mediciones-resumen-mp');
+  await fireEvent(mediciones(), 'layout', { nativeEvent: { layout: { width: 328, height: 276 } } });
+
+  mockCargaRangos['6h'] = 'inicial';
+  await fireEvent.press(screen.getByRole('button', { name: '6 h' }));
+  expect(mediciones()).toHaveStyle({ height: 276 });
+  expect(screen.getByLabelText('Cargando lecturas del rango')).toBeTruthy();
+  expect(screen.queryByText('PM10 promedio')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Ver detalle' })).toBeTruthy();
+
+  mockCargaRangos['6h'] = 'cargando';
+  await tablero.rerender(<MonitoreoMp />);
+  expect(mediciones()).toHaveStyle({ height: 276 });
+  delete mockCargaRangos['6h'];
+  await tablero.rerender(<MonitoreoMp />);
+  expect(StyleSheet.flatten(mediciones().props.style).height).toBeUndefined();
+  expect(screen.getByLabelText('Disponibilidad, 75%')).toBeTruthy();
+  await fireEvent(mediciones(), 'layout', { nativeEvent: { layout: { width: 328, height: 300 } } });
+
+  mockCargaRangos['24h'] = 'cargando';
+  await fireEvent.press(screen.getByRole('button', { name: '24 h' }));
+  expect(mediciones()).toHaveStyle({ height: 300 });
+  mockCargaRangos['24h'] = 'error';
+  await tablero.rerender(<MonitoreoMp />);
+  expect(screen.getByText('No se pudo consultar el rango.')).toBeTruthy();
+  expect(screen.queryByLabelText('Cargando lecturas del rango')).toBeNull();
+});
+
+test('la última observación tiene una sola línea en el resumen y se muestra completa en Notas', async () => {
+  const observacion = 'Se revisaron las condiciones del equipo.\n' + 'Detalle de la inspección y de las acciones realizadas. '.repeat(15).trim();
+  mockEquipoActual = { ...mockEquipo, observaciones_count: 1, ultima_observacion: { id: 1, observacion, registrada_por: 'Operador de prueba', registrada_at: '2026-12-16T12:00:00Z' } };
+  await render(<MonitoreoMp />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
+  const previa = screen.getByText(observacion.replace(/\s+/g, ' '));
+  expect(previa.props.numberOfLines).toBe(1);
+  expect(previa.props.ellipsizeMode).toBe('tail');
+  await fireEvent.press(screen.getByRole('button', { name: 'Notas (1)' }));
+  const completa = screen.getByText(observacion);
+  expect(completa.props.numberOfLines).toBeUndefined();
+});
+
 test('el resumen advierte al superar una hora sin lecturas y quita el aviso al recibir una lectura nueva', async () => {
   const reloj = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-16T13:00:00Z'));
   const intervalos = jest.spyOn(globalThis, 'setInterval');
@@ -201,20 +273,30 @@ test('el resumen advierte al superar una hora sin lecturas y quita el aviso al r
   }
 });
 
-test('PM10 sigue visible aunque el equipo tenga otra partícula de referencia, sin asignarle una línea base ajena', async () => {
-  mockEquipoActual = { ...mockEquipo, particula_medida: 'pm25', parametros_visibles: ['pm25'] };
+test('el listado y el resumen utilizan PM2.5, su eficiencia y su umbral cuando es la partícula principal', async () => {
+  mockEquipoActual = { ...mockEquipo, particula_medida: 'pm25', parametros_visibles: ['pm25', 'pm10'] };
+  mockHistorial = [{ ...mockEquipo.ultima_lectura, pm25: 500 }];
   await render(<MonitoreoMp />);
+  expect(screen.getByText('PM2.5 · 500,00')).toBeTruthy();
+  expect(screen.queryByText(/^PM10 ·/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
-  expect(screen.getByText('PM10 promedio')).toBeTruthy();
-  expect(screen.queryByText(/PM2\.5/)).toBeNull();
-  expect(screen.getByText('Sin línea base de referencia para PM10.')).toBeTruthy();
+  expect(screen.getByText('PM2.5 promedio')).toBeTruthy();
+  expect(screen.getByText('500,00 µg/m³')).toBeTruthy();
+  expect(screen.getByText('95%')).toBeTruthy();
+  expect(screen.getByText(/Umbral PM2\.5:/)).toBeTruthy();
+  expect(screen.getByTestId('umbral-pm25')).toBeTruthy();
   expect(screen.queryByTestId('umbral-pm10')).toBeNull();
-  expect(screen.queryByTestId('curva-eficiencia-mp')).toBeNull();
+  expect(screen.getByTestId('curva-eficiencia-mp')).toBeTruthy();
+  expect(screen.queryByText(/PM10/)).toBeNull();
+  await fireEvent(screen.getByTestId('area-grafico-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 140 } } });
+  await act(() => mockArrastreGrafico.onActivate({ x: 0 }));
+  expect(screen.getByText('PM2.5 500,00 µg/m³')).toBeTruthy();
+  expect(screen.getByText('Eficiencia: 95%')).toBeTruthy();
 });
 
 test('el resumen sin lecturas de PM10 no utiliza mediciones de otras partículas', async () => {
   mockRangos = { '1h': { pm10: null, disponibilidad: 0 } };
-  mockHistorial = [];
+  mockHistorial = [{ ...mockEquipo.ultima_lectura, pm10: null, pm25: 500 }];
   await render(<MonitoreoMp />);
   await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
   expect(screen.getByText('PM10 promedio')).toBeTruthy();

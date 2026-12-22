@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { Appearance, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AparienciaInicial } from '@/components/ui/apariencia';
 import { useEsquema, usePreferenciaTema, useTheme } from '@/hooks/use-theme';
 import { ProveedorSesion, useSesion } from '@/lib/sesion';
 
@@ -75,6 +76,7 @@ function Navegacion({ fuentesListas }: { fuentesListas: boolean }) {
           <Stack.Screen name="login" />
         </Stack.Protected>
       </Stack>
+      <AparienciaInicial />
     </ThemeProvider>
   );
 }

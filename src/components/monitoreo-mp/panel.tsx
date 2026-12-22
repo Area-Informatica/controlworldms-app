@@ -10,13 +10,14 @@ import { Espacio, Radio } from '@/constants/theme';
 import { useEsquema, useTheme } from '@/hooks/use-theme';
 
 /** Panel inferior que comparte la misma navegación para resúmenes y formularios. */
-export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, cabeceraMarca = false, children }: {
+export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, cabeceraMarca = false, alTocar, children }: {
   titulo: string;
   subtitulo?: string;
   cerrar: () => void;
   volver?: () => void;
   completo?: boolean;
   cabeceraMarca?: boolean;
+  alTocar?: () => void;
   children: ReactNode;
 }) {
   const tema = useTheme();
@@ -28,6 +29,7 @@ export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, c
     <Modal transparent statusBarTranslucent={completo} navigationBarTranslucent={completo} animationType={completo ? 'fade' : 'slide'} onRequestClose={volver ?? cerrar}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView
+        onTouchStart={alTocar}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: tema.overlay }}
       >

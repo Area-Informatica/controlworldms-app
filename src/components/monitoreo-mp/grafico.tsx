@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { Pressable, View } from 'react-native';
 import type { usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Polygon, Polyline, Stop } from 'react-native-svg';
@@ -56,6 +56,8 @@ const MARCAS = [1, 0.5, 0];
 const xPunto = (indice: number, total: number) => total > 1 ? indice * ANCHO / (total - 1) : ANCHO / 2;
 const yPunto = (valor: number, techo: number) => BASE - (valor / techo) * (ALTO - 12);
 
+export type ControlGraficoMp = { limpiarSeleccion: () => void };
+
 function tramosGrafico(valores: (number | null)[], techo: number) {
   const tramos: { x: number; y: number }[][] = [[]];
   valores.forEach((valor, indice) => {
@@ -70,7 +72,7 @@ function tramosGrafico(valores: (number | null)[], techo: number) {
 }
 
 /** La partícula principal se destaca como en el tablero web. Los huecos siguen visibles. */
-export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, soloActividad = false, interactivo, arrastreSala, resumen }: {
+export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, soloActividad = false, interactivo, arrastreSala, resumen, ref }: {
   lecturas: LecturaMp[];
   particula: ParticulaMp;
   particulas?: ParticulaMp[];
@@ -80,12 +82,14 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
   interactivo?: { altoGrafico: number; visibles: ParticulaMp[]; referencia: ParticulaMp; alternar: (campo: ParticulaMp) => void };
   arrastreSala?: ReturnType<typeof usePanGesture>;
   resumen?: { lineaBaseMg: number | null };
+  ref?: Ref<ControlGraficoMp>;
 }) {
   const tema = useTheme();
   const idArea = `area-mp-${useId().replace(/[^a-z0-9-]/gi, '')}`;
   const [anchoVista, setAnchoVista] = useState(0);
   const [seleccion, setSeleccion] = useState<number | null>(null);
   const [verUmbral, setVerUmbral] = useState(true);
+  useImperativeHandle(ref, () => ({ limpiarSeleccion: () => setSeleccion(null) }), []);
   const umbral = umbralUg != null && Number.isFinite(umbralUg) && umbralUg > 0 ? umbralUg : null;
   const seriesVisibles = interactivo?.visibles;
   const esResumen = resumen != null;
@@ -147,7 +151,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
             onPress={() => setVerUmbral(!verUmbral)}
           />
         ) : null}
-        {esResumen && umbral != null ? <Texto variante="secundarioMedio" style={{ color: tema.warning }}>┄ Umbral PM10: {valorMp(umbral, unidad)} {unidad}</Texto> : null}
+        {esResumen && umbral != null ? <Texto variante="secundarioMedio" style={{ color: tema.warning }}>┄ Umbral {ETIQUETAS_MP[particula]}: {valorMp(umbral, unidad)} {unidad}</Texto> : null}
       </View>
       {!interactivo && !esResumen && verUmbral && umbral != null ? <Texto variante="secundario" style={{ color: tema.warning }}>┄ Umbral · {valorMp(umbral, unidad)} {unidad}</Texto> : null}
       {dibujar ? <View style={{ flexDirection: 'row', gap: Espacio.xs }}>
@@ -178,7 +182,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
                 </G>
               );
             }))}
-            {verUmbral && umbral != null ? <Line testID={esResumen ? 'umbral-pm10' : undefined} x1={0} x2={ANCHO} y1={yPunto(umbral, techo)} y2={yPunto(umbral, techo)} stroke={tema.warning} strokeWidth={1.5} strokeDasharray="6 4" /> : null}
+            {verUmbral && umbral != null ? <Line testID={esResumen ? `umbral-${particula}` : undefined} x1={0} x2={ANCHO} y1={yPunto(umbral, techo)} y2={yPunto(umbral, techo)} stroke={tema.warning} strokeWidth={1.5} strokeDasharray="6 4" /> : null}
             {conEficiencia ? <G testID="curva-eficiencia-mp">
               {tramosEficiencia.map((tramo, indice) => tramo.unico
                 ? <Circle key={indice} cx={tramo.inicio.x} cy={tramo.inicio.y} r={2.5} fill={tema.success} />
@@ -215,7 +219,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
         {conEficiencia ? <View style={{ justifyContent: 'space-between', height: altoGrafico }}>
           {MARCAS.map((marca) => <Texto key={marca} variante="secundario" style={{ color: tema.success, fontSize: 11 }}>{marca * 100}%</Texto>)}
         </View> : null}
-      </View> : <Texto variante="secundario">{lecturas.length && !seriesVisibles?.length ? 'Seleccione una serie en la leyenda.' : 'Sin lecturas en el rango.'}</Texto>}
+      </View> : <Texto variante="secundario">{interactivo && lecturas.length && !seriesVisibles?.length ? 'Seleccione una serie en la leyenda.' : 'Sin lecturas en el rango.'}</Texto>}
       {!interactivo && !esResumen && lecturaActiva && activo != null ? (
         <View accessibilityLiveRegion="polite" style={{ gap: Espacio.xs }}>
           <Texto variante="secundario">{fechaHoraLocalMp(lecturaActiva.sensor_timestamp, true)}</Texto>

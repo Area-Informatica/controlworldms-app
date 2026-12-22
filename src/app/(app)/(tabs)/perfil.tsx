@@ -5,7 +5,8 @@ import { useCallback, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
 import { ScrollConIndicador } from "@/components/ui/desplazamiento";
-import { Chip, Etiqueta, Separador, Tarjeta } from "@/components/ui/basicos";
+import { SelectorApariencia } from "@/components/ui/apariencia";
+import { Etiqueta, Separador, Tarjeta } from "@/components/ui/basicos";
 import { Boton, type NombreIcono } from "@/components/ui/boton";
 import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
@@ -19,12 +20,6 @@ import { haceCuanto, iniciales, tamano } from "@/lib/formato";
 import { puedeAccederModulo } from "@/lib/modulos";
 import { useEnLinea } from "@/lib/red";
 import { useSesion } from "@/lib/sesion";
-
-const OPCIONES_TEMA: { valor: PreferenciaTema; texto: string }[] = [
-  { valor: "auto", texto: "Sistema" },
-  { valor: "light", texto: "Claro" },
-  { valor: "dark", texto: "Oscuro" },
-];
 
 export default function Perfil() {
   const tema = useTheme();
@@ -284,11 +279,7 @@ export default function Perfil() {
                   <Texto variante="secundario">Sistema sigue la configuración del teléfono.</Texto>
                 </View>
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Espacio.sm }}>
-                {OPCIONES_TEMA.map(({ valor, texto }) => (
-                  <Chip key={valor} texto={texto} activo={preferenciaTema === valor} onPress={() => cambiarTema(valor)} />
-                ))}
-              </View>
+              <SelectorApariencia preferencia={preferenciaTema} cambiar={cambiarTema} />
             </View>
             <Separador />
             <Opcion

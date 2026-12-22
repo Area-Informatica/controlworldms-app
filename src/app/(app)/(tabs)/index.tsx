@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, type Href } from "expo-router";
-import { Pressable, View, type ViewStyle } from "react-native";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { useCallback, useState } from "react";
+import { AppState, Pressable, View, type ViewStyle } from "react-native";
 
 import { ScrollConIndicador } from "@/components/ui/desplazamiento";
 import { EstadoVacio } from "@/components/ui/basicos";
@@ -8,7 +9,7 @@ import { EncabezadoPestana } from "@/components/ui/pantalla";
 import { Texto } from "@/components/ui/texto";
 import { Espacio, Radio } from "@/constants/theme";
 import { useEsquema, useTheme } from "@/hooks/use-theme";
-import { primerNombre } from "@/lib/formato";
+import { primerNombre, saludoPorHora } from "@/lib/formato";
 import { puedeAccederModulo } from "@/lib/modulos";
 import { useEnLinea } from "@/lib/red";
 import { useSesion } from "@/lib/sesion";
@@ -17,10 +18,23 @@ export default function Inicio() {
   const tema = useTheme();
   const esquema = useEsquema();
   const { usuario } = useSesion();
+  const [saludo, setSaludo] = useState(saludoPorHora);
+  const nombre = primerNombre(usuario?.nombre ?? "");
   const enLinea = useEnLinea();
   const checklist = puedeAccederModulo(usuario, "checklist");
   const camaras = puedeAccederModulo(usuario, "camaras");
   const monitoreo = puedeAccederModulo(usuario, "monitoreo_mp");
+
+  useFocusEffect(useCallback(() => {
+    const actualizarSaludo = () => setSaludo(saludoPorHora());
+    actualizarSaludo();
+    const reloj = setInterval(actualizarSaludo, 60000);
+    const cambio = AppState.addEventListener("change", (estado) => {
+      if (estado === "active") actualizarSaludo();
+    });
+    return () => { clearInterval(reloj); cambio.remove(); };
+  }, []));
+
   const estiloIcono: ViewStyle | undefined = esquema === "light" ? {
     width: 48,
     height: 48,
@@ -35,7 +49,7 @@ export default function Inicio() {
       <EncabezadoPestana
         marca
         titulo="Control WorldMS"
-        subtitulo={`Hola, ${primerNombre(usuario?.nombre ?? "")}`}
+        subtitulo={nombre ? `${saludo}, ${nombre}` : saludo}
       />
       <ScrollConIndicador
         contentContainerStyle={{

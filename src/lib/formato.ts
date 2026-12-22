@@ -104,3 +104,11 @@ export function primerNombre(nombre: string): string {
 
   return primero ? primero[0].toUpperCase() + primero.slice(1).toLowerCase() : '';
 }
+
+export function saludoPorHora(ahora = new Date()): string {
+  const horaLocal = ahora.getHours();
+
+  if (horaLocal >= 6 && horaLocal < 12) return 'Buenos días';
+  if (horaLocal >= 12 && horaLocal < 19) return 'Buenas tardes';
+  return 'Buenas noches';
+}
