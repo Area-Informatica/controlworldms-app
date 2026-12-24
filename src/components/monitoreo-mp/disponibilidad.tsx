@@ -11,7 +11,7 @@ export function BarraDisponibilidadMp({ titulo, datos, inicio, fin, sala, soloPo
   datos?: DisponibilidadMp | null;
   inicio?: string;
   fin?: string;
-  sala?: 'completa' | 'compacta';
+  sala?: 'completa';
   soloPorcentaje?: boolean;
 }) {
   const tema = useTheme();
@@ -40,7 +40,7 @@ export function BarraDisponibilidadMp({ titulo, datos, inicio, fin, sala, soloPo
           <View key={indice} style={{ flex: 1, backgroundColor: bloque.active ? tema.success : tema.borderStrong }} />
         ))}
       </View> : null}
-      {!soloPorcentaje && sala !== 'compacta' ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Espacio.sm }}>
+      {!soloPorcentaje ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Espacio.sm }}>
         <Texto variante="secundario">{inicio ?? (datos?.from ? fechaHoraLocalMp(datos.from) : bloques[0]?.label ?? 'Inicio del rango')}</Texto>
         <Texto variante="secundario">{fin ?? (datos?.to ? fechaHoraLocalMp(datos.to) : bloques.at(-1)?.label ?? 'Fin del rango')}</Texto>
       </View> : null}

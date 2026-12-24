@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
@@ -260,6 +260,7 @@ function FilaDisponibilidadMp({ dias, turno, titulo, fechaActiva, seleccionar }:
 }) {
   const tema = useTheme();
   const [ancho, setAncho] = useState(0);
+  const fechaAlPresionar = useRef<string | undefined>(undefined);
   const arrastre = useArrastreGraficoMp((x) => {
     if (ancho <= 0 || !dias.length || !Number.isFinite(x)) return;
     const indice = Math.max(0, Math.min(dias.length - 1, Math.floor(x / ancho * dias.length)));
@@ -278,7 +279,11 @@ function FilaDisponibilidadMp({ dias, turno, titulo, fechaActiva, seleccionar }:
           const tiempo = minutos(valor?.active_minutes, valor?.expected_minutes);
           return <Pressable key={dia.fecha} accessibilityRole="button" accessibilityState={{ selected: activa }}
             accessibilityLabel={`${dia.label}, ${titulo}, ${pct}${tiempo ? `, ${tiempo}` : ''}`}
-            onPress={() => seleccionar(activa ? null : dia.fecha)}
+            onPressIn={() => {
+              fechaAlPresionar.current = fechaActiva;
+              seleccionar(dia.fecha);
+            }}
+            onPress={() => seleccionar(fechaAlPresionar.current === dia.fecha ? null : dia.fecha)}
             style={{ flex: 1, minWidth: 0, minHeight: TactilMinimo, paddingVertical: Espacio.xs, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: Radio.sm, borderWidth: 1, backgroundColor: color.fondo, borderColor: activa ? tema.tint : color.borde }}>
             <Texto variante="secundarioMedio" numberOfLines={1} adjustsFontSizeToFit style={{ color: color.texto, fontSize: 11 }}>{pct}</Texto>
             <Texto variante="secundario" style={{ fontSize: 10 }}>{dia.fecha.slice(-2)}</Texto>

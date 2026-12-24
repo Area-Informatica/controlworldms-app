@@ -10,13 +10,14 @@ import { Espacio, Radio } from '@/constants/theme';
 import { useEsquema, useTheme } from '@/hooks/use-theme';
 
 /** Panel inferior que comparte la misma navegación para resúmenes y formularios. */
-export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, cabeceraMarca = false, alTocar, children }: {
+export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, cabeceraMarca = false, horizontal = false, alTocar, children }: {
   titulo: string;
   subtitulo?: string;
   cerrar: () => void;
   volver?: () => void;
   completo?: boolean;
   cabeceraMarca?: boolean;
+  horizontal?: boolean;
   alTocar?: () => void;
   children: ReactNode;
 }) {
@@ -26,7 +27,8 @@ export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, c
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal transparent statusBarTranslucent={completo} navigationBarTranslucent={completo} animationType={completo ? 'fade' : 'slide'} onRequestClose={volver ?? cerrar}>
+    <Modal transparent statusBarTranslucent={completo} navigationBarTranslucent={completo} animationType={completo ? 'fade' : 'slide'} onRequestClose={volver ?? cerrar}
+      supportedOrientations={horizontal ? ['landscape-left', 'landscape-right'] : ['portrait']}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         onTouchStart={alTocar}
@@ -39,8 +41,8 @@ export function PanelMp({ titulo, subtitulo, cerrar, volver, completo = false, c
           borderTopRightRadius: completo ? 0 : Radio.xl,
           maxHeight: completo ? undefined : '90%',
           flex: completo ? 1 : undefined,
-          paddingLeft: completo ? insets.left : 0,
-          paddingRight: completo ? insets.right : 0,
+          paddingLeft: completo || horizontal ? insets.left : 0,
+          paddingRight: completo || horizontal ? insets.right : 0,
           paddingTop: (completo ? insets.top : 0) + Espacio.md,
           paddingBottom: Math.max(Espacio.md, insets.bottom),
         }}>

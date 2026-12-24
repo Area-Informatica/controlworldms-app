@@ -126,6 +126,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
   const altoGrafico = interactivo?.altoGrafico ?? 140;
   const activo = seleccion != null && lecturas[seleccion] ? seleccion : null;
   const lecturaActiva = activo != null ? lecturas[activo] : null;
+  const posicionCursor = activo != null ? xPunto(activo, lecturas.length) : null;
   const marcasTiempo = [...new Set([0, Math.floor((lecturas.length - 1) / 2), lecturas.length - 1])];
   const variosDias = Boolean((interactivo || esResumen) && fechaCortaMp(lecturas[0]?.sensor_timestamp) !== fechaCortaMp(lecturas.at(-1)?.sensor_timestamp));
   const conEficiencia = lineaBase != null;
@@ -159,7 +160,8 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
               {MARCAS.map((marca) => <Texto key={marca} variante="secundario" style={esResumen ? { fontSize: 11 } : undefined}>{valorMp(techo * marca, unidad)}</Texto>)}
         </View>
         <View style={{ flex: 1 }}>
-          <View testID="area-grafico-mp" style={{ height: altoGrafico }} onLayout={(evento) => setAnchoVista(evento.nativeEvent.layout.width)}>
+          <View testID="area-grafico-mp" style={{ height: altoGrafico }} onLayout={(evento) => setAnchoVista(evento.nativeEvent.layout.width)}
+            onTouchStart={esResumen ? (evento) => evento.stopPropagation() : undefined}>
           <Svg height={altoGrafico} width="100%" viewBox={`0 0 ${ANCHO} ${ALTO}`} preserveAspectRatio="none">
             <Defs>
               <LinearGradient id={idArea} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -188,8 +190,15 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
                 ? <Circle key={indice} cx={tramo.inicio.x} cy={tramo.inicio.y} r={2.5} fill={tema.success} />
                 : <Polyline key={indice} points={tramo.puntos} fill="none" stroke={tema.success} strokeWidth={2} />)}
             </G> : null}
-            {activo != null ? <Line x1={xPunto(activo, lecturas.length)} x2={xPunto(activo, lecturas.length)} y1={6} y2={BASE} stroke={tema.textSecondary} strokeDasharray="3 3" /> : null}
+            {!esResumen && posicionCursor != null ? <Line x1={posicionCursor} x2={posicionCursor} y1={6} y2={BASE} stroke={tema.textSecondary} strokeDasharray="3 3" /> : null}
           </Svg>
+          {esResumen && posicionCursor != null ? (
+            <View testID="cursor-seleccion-mp" pointerEvents="none" style={{ position: 'absolute', top: 6, left: `${posicionCursor / ANCHO * 100}%`, transform: [{ translateX: -1 }], width: 2 }}>
+              <Svg width={2} height={altoGrafico - 12} accessible={false}>
+                <Line x1={1} x2={1} y1={0} y2={altoGrafico - 12} stroke={tema.text} strokeWidth={2} strokeDasharray="5 3" />
+              </Svg>
+            </View>
+          ) : null}
           <SeleccionGraficoMp
             etiqueta="Gráfico de concentración"
             acciones={[{ name: 'increment', label: 'Siguiente lectura' }, { name: 'decrement', label: 'Lectura anterior' }]}
@@ -200,7 +209,7 @@ export function GraficoMp({ lecturas, particula, particulas, unidad, umbralUg, s
             arrastreSala={arrastreSala}
           />
           {(interactivo || esResumen) && lecturaActiva && activo != null && series.length ? (
-            <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: 2, right: 2, padding: Espacio.xs, backgroundColor: tema.surface, borderWidth: 1, borderColor: tema.border, borderRadius: Radio.sm }}>
+            <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: 2, ...(esResumen && posicionCursor != null && posicionCursor > ANCHO / 2 ? { left: 2 } : { right: 2 }), padding: Espacio.xs, backgroundColor: tema.surface, borderWidth: 1, borderColor: tema.border, borderRadius: Radio.sm }}>
               <Texto variante="secundario">{fechaHoraLocalMp(lecturaActiva.sensor_timestamp, true)}</Texto>
               <Texto variante="secundarioMedio">{series.map(({ campo, valores }) => `${ETIQUETAS_MP[campo]} ${valorMp(valores[activo], unidad)}`).join(' · ')} {unidad}</Texto>
               {conEficiencia ? <Texto variante="secundarioMedio" style={{ color: tema.success }}>Eficiencia: {valoresEficiencia[activo] == null ? '—' : `${valoresEficiencia[activo].toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`}</Texto> : null}

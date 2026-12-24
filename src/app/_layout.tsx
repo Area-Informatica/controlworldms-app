@@ -68,7 +68,7 @@ function Navegacion({ fuentesListas }: { fuentesListas: boolean }) {
         },
       }}>
       <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
         <Stack.Protected guard={!!usuario}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

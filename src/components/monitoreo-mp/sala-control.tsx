@@ -22,12 +22,6 @@ import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types
 const RANGOS = [{ clave: '1h', texto: '1 h' }, { clave: '6h', texto: '6 h' }, { clave: '24h', texto: '24 h' }, { clave: '7d', texto: '7 d' }];
 const UNIDADES: { clave: UnidadMp; texto: string }[] = [{ clave: 'µg/m³', texto: 'µg/m³' }, { clave: 'mg/m³', texto: 'mg/m³' }];
 const VACIO: LecturaMp[] = [];
-const VISTAS_SALA = {
-  completa: { titulo: 'Completa', icono: 'list-outline', siguiente: 'compacta' },
-  compacta: { titulo: 'Compacta', icono: 'filter-outline', siguiente: 'alternativa' },
-  alternativa: { titulo: 'Alternativa', icono: 'stats-chart-outline', siguiente: 'completa' },
-} as const;
-
 export type ConsultaSalaMp = { range: string } | RangoPersonalizadoMp;
 
 type Resumen = { historial: LecturaMp[]; promedios: Record<ParticulaMp, number | null>; disponibilidad: DisponibilidadMp };
@@ -41,13 +35,15 @@ function limitarDesplazamiento(posicion: number, dimensionVisor: number, proporc
   return Math.max(-limite, Math.min(limite, posicion));
 }
 
-export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicarConsulta, verCamara, salir }: {
+export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicarConsulta, verCamara, horizontal, cambiarOrientacion, salir }: {
   equipo: EquipoMp;
   unidad: UnidadMp;
   consulta: ConsultaSalaMp;
   cambiarUnidad: () => void;
   aplicarConsulta: (consulta: ConsultaSalaMp) => void;
   verCamara: boolean;
+  horizontal: boolean;
+  cambiarOrientacion: () => void;
   salir: () => void;
 }) {
   const tema = useTheme();
@@ -63,23 +59,17 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   const [particula, setParticula] = useState(equipo.particula_medida);
   const [series, setSeries] = useState<ParticulaMp[]>([equipo.particula_medida]);
   const [editandoRango, setEditandoRango] = useState(false);
-  const [vista, setVista] = useState<keyof typeof VISTAS_SALA>('completa');
-  const compacta = vista === 'compacta';
-  const alternativa = vista === 'alternativa';
-  const siguiente = VISTAS_SALA[vista].siguiente;
 
   const panoramica = visor.width >= visor.height * 1.2;
   const factorTexto = Math.max(1, ventana.fontScale);
-  const anchoMinimo = panoramica ? (compacta ? 720 : 820) : (compacta ? 390 : 510);
-  const altoReferencia = compacta
-    ? panoramica ? 495 : verCamara ? 630 : 470
-    : panoramica ? 635 : verCamara ? 825 : 660;
+  const anchoMinimo = panoramica ? 1120 : 510;
+  const altoReferencia = panoramica ? (verCamara ? 510 : 420) : (verCamara ? 855 : 690);
   const anchoBase = Math.max(visor.width, anchoMinimo * factorTexto);
   const ajusteBase = visor.width / anchoBase;
-  const claveMedidas = `${equipo.device_id}/${vista}/${visor.width}/${visor.height}/${factorTexto}/${verCamara}`;
+  const claveMedidas = `${equipo.device_id}/${visor.width}/${visor.height}/${factorTexto}/${verCamara}`;
   const medidas = medidasTablero?.clave === claveMedidas ? medidasTablero : null;
-  const altoEstimado = (altoReferencia + (alternativa ? 80 : 0)) * factorTexto;
-  const altoGrafico = (alternativa ? 220 : 140) + Math.max(0, visor.height / ajusteBase - altoEstimado);
+  const altoEstimado = altoReferencia * factorTexto;
+  const altoGrafico = (panoramica ? 220 : 170) + Math.max(0, visor.height / ajusteBase - altoEstimado);
   const anchoTablero = medidas?.ancho ?? anchoBase;
   const altoTablero = medidas?.alto ?? altoEstimado;
   const ajuste = visor.width / anchoTablero;
@@ -134,7 +124,7 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
     if (height <= 0 || Math.abs(width - anchoTablero) > 1) return;
 
     // Si falta alto, los paneles se redistribuyen sobre un tablero lógico más ancho.
-    // Solo se amplía dentro de cada vista para que el ajuste no oscile al cambiar los saltos de línea.
+    // Solo se amplía dentro de cada tamaño del visor para evitar oscilaciones por saltos de línea.
     const anchoNecesario = Math.round(height * ajuste) > visor.height
       ? Math.max(anchoTablero, Math.ceil(height * visor.width / visor.height))
       : anchoTablero;
@@ -150,7 +140,7 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   const actual = equipo.ultima_lectura?.[particula];
   const promedio = datos?.promedios[particula];
   const promedioReferencia = datos?.promedios[referencia];
-  const maximo = compacta ? null : lecturas.reduce<number | null>((max, lectura) => {
+  const maximo = lecturas.reduce<number | null>((max, lectura) => {
     const valor = lectura[particula];
     return valor == null || !Number.isFinite(Number(valor)) ? max : Math.max(max ?? Number(valor), Number(valor));
   }, null);
@@ -166,22 +156,21 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   const rangoRapido = 'range' in consulta ? consulta.range : undefined;
 
   const indicadores = (
-    <View key="indicadores" style={{ gap: Espacio.sm, flexDirection: panoramica ? 'row' : 'column' }}>
-      <View style={[estilos.fila, { flex: panoramica ? 2.3 : undefined }]}>
+      <View style={estilos.fila}>
         <View style={[panel, { flex: 1.15, borderColor: colorEstado }]}>
           <View style={[estilos.fila, { alignItems: 'center', flexWrap: 'wrap' }]}>
             <Texto variante="cuerpoMedio" style={{ flexGrow: 1 }}>{ETIQUETAS_MP[particula]} en vivo</Texto>
             <Texto variante="rotulo" style={{ color: colorEstado }}>{estado}</Texto>
           </View>
-          <Texto variante="titulo" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: compacta ? 42 : 36, lineHeight: compacta ? 48 : 41, color: colorEstado, fontVariant: ['tabular-nums'] }}>
+          <Texto variante="titulo" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 36, lineHeight: 41, color: colorEstado, fontVariant: ['tabular-nums'] }}>
             {valorMp(actual, unidad)} <Texto variante="cuerpoMedio" color="secundario">{unidad}</Texto>
           </Texto>
-          <MiniGraficoMp lecturas={lecturas} particula={particula} color={paleta.acento} alto={compacta ? 38 : 54} />
+          <MiniGraficoMp lecturas={lecturas} particula={particula} color={paleta.acento} alto={54} />
           <View style={estilos.fila}>
-            {!compacta ? <DatoSala titulo="Máximo del rango" valor={medicion(maximo, unidad)} /> : null}
+            <DatoSala titulo="Máximo del rango" valor={medicion(maximo, unidad)} />
             <DatoSala titulo="Promedio del rango" valor={medicion(promedio, unidad)} />
           </View>
-          {!compacta ? <View style={estilos.fila}>
+          <View style={estilos.fila}>
             <DatoSala
               titulo={particula === referencia ? 'Margen al umbral' : 'Umbral del equipo'}
               valor={particula === referencia
@@ -189,42 +178,38 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
                 : `${medicion(umbralUg, unidad)} · ${ETIQUETAS_MP[referencia]}`}
               color={particula === referencia && margenUg != null ? margenUg < 0 ? paleta.alerta : paleta.normal : undefined}
             />
-          </View> : null}
+          </View>
         </View>
         <View style={[panel, { flex: 1, minWidth: 0 }]}>
           <View style={[estilos.fila, { flexWrap: 'wrap', alignItems: 'baseline' }]}>
             <Texto variante="cuerpoMedio">Eficiencia de supresión</Texto>
-            {!compacta ? <Texto variante="secundario">(1 − C / LB) × 100</Texto> : null}
+            <Texto variante="secundario">(1 − C / LB) × 100</Texto>
           </View>
           <MedidorEficienciaMp valor={eficiencia} color={colorEficiencia} />
-          {!compacta ? (
-            <>
-              <View style={estilos.fila}>
-                <DatoSala titulo={`${ETIQUETAS_MP[referencia]} promedio`} valor={medicion(promedioReferencia, unidad)} color={colorEficiencia} />
-                <DatoSala titulo="Línea base" valor={medicion(equipo.linea_base * 1000, unidad)} />
-                <DatoSala titulo="Umbral máx." valor={medicion(umbralUg, unidad)} />
-              </View>
-              <View style={estilos.fila}>
-                <DatoSala titulo="Eficiencia histórica total" valor={porcentaje(total)} />
-              </View>
-            </>
-          ) : null}
-          <BarraDisponibilidadMp titulo="Disponibilidad del equipo" datos={datos?.disponibilidad} sala={compacta ? 'compacta' : 'completa'} />
+          <View style={estilos.fila}>
+            <DatoSala titulo={`${ETIQUETAS_MP[referencia]} promedio`} valor={medicion(promedioReferencia, unidad)} color={colorEficiencia} />
+            <DatoSala titulo="Línea base" valor={medicion(equipo.linea_base * 1000, unidad)} />
+            <DatoSala titulo="Umbral máx." valor={medicion(umbralUg, unidad)} />
+          </View>
+          <View style={estilos.fila}>
+            <DatoSala titulo="Eficiencia histórica total" valor={porcentaje(total)} />
+          </View>
+          <BarraDisponibilidadMp titulo="Disponibilidad del equipo" datos={datos?.disponibilidad} sala="completa" />
         </View>
       </View>
-      {verCamara ? (
-        <View style={[panel, panoramica ? { flex: 1.05 } : { height: 160 }]} pointerEvents="none">
-          <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
-            <Texto variante="cuerpoMedio">{demo ? 'Cámara' : 'Cámara en vivo'}</Texto>
-            {!compacta ? <Texto variante="secundario">Sala de control</Texto> : null}
-          </View>
-          <View style={{ flex: 1, borderRadius: Radio.sm, overflow: 'hidden', backgroundColor: tema.surfaceAlt }}>
-            <CamaraMp device={equipo.device_id} automatica compacta />
-          </View>
-        </View>
-      ) : null}
-    </View>
   );
+
+  const camara = verCamara ? (
+    <View style={[panel, { height: panoramica ? 180 : 160 }]} pointerEvents="none">
+      <View style={[estilos.fila, { justifyContent: 'space-between' }]}>
+        <Texto variante="cuerpoMedio">{demo ? 'Cámara' : 'Cámara en vivo'}</Texto>
+        <Texto variante="secundario">Sala de control</Texto>
+      </View>
+      <View style={{ flex: 1, borderRadius: Radio.sm, overflow: 'hidden', backgroundColor: tema.surfaceAlt }}>
+        <CamaraMp device={equipo.device_id} automatica compacta />
+      </View>
+    </View>
+  ) : null;
 
   const tarjetas = (
     <View key="particulas" style={estilos.fila}>
@@ -247,14 +232,10 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
           >
             <Texto variante="rotulo" numberOfLines={1}>{ETIQUETAS_MP[campo]}{campo === referencia ? ' ●' : ''}</Texto>
             <Texto variante="destacado" numberOfLines={1} adjustsFontSizeToFit style={{ color: colorLectura, fontVariant: ['tabular-nums'] }}>
-              {valorMp(lectura, unidad)}{compacta ? null : <Texto variante="secundario"> {unidad}</Texto>}
+              {valorMp(lectura, unidad)}<Texto variante="secundario"> {unidad}</Texto>
             </Texto>
-            {!compacta ? (
-              <>
-                <MiniGraficoMp lecturas={lecturas} particula={campo} color={color} alto={19} />
-                <Texto variante="secundario" numberOfLines={2} adjustsFontSizeToFit>Prom. rango {medicion(datos?.promedios[campo], unidad)}</Texto>
-              </>
-            ) : null}
+            <MiniGraficoMp lecturas={lecturas} particula={campo} color={color} alto={19} />
+            <Texto variante="secundario" numberOfLines={2} adjustsFontSizeToFit>Prom. rango {medicion(datos?.promedios[campo], unidad)}</Texto>
           </Pressable>
         );
       })}
@@ -264,7 +245,7 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   const tendencia = (
     <View key="tendencia" style={panel}>
       <View style={[estilos.fila, { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }]}>
-        <Texto variante="cuerpoMedio">{compacta ? 'Tendencia' : 'Tendencia del rango seleccionado'}</Texto>
+        <Texto variante="cuerpoMedio">Tendencia del rango seleccionado</Texto>
         <View style={[estilos.fila, { alignItems: 'center' }]}>
           <SegmentosSala etiqueta="Rango rápido" opciones={RANGOS} activa={rangoRapido} elegir={(range) => aplicarConsulta({ range })} />
           <BotonIcono icono="calendar-outline" etiqueta="Rango personalizado" tamano={36} onPress={() => setEditandoRango(true)} fondo={rangoRapido ? tema.surfaceAlt : tema.infoSoft} />
@@ -294,16 +275,13 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
         <Boton titulo="Salir" icono="arrow-back-outline" variante="secundario" onPress={salir} />
         <View style={estilos.tituloSala}>
           <Texto variante="cuerpoMedio" numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">Sala de control</Texto>
-          <Texto variante="secundario">{VISTAS_SALA[vista].titulo}</Texto>
         </View>
-        <BotonIcono icono="contract-outline" etiqueta="Restablecer zoom" onPress={restablecerZoom} tamano={TactilMinimo} fondo={tema.surface} />
         <BotonIcono
-          icono={VISTAS_SALA[siguiente].icono}
-          etiqueta={`Cambiar a vista ${VISTAS_SALA[siguiente].titulo.toLowerCase()}`}
-          onPress={() => { restablecerZoom(); setVista(siguiente); }}
+          icono={horizontal ? 'phone-portrait-outline' : 'phone-landscape-outline'}
+          etiqueta={horizontal ? 'Cambiar a vista vertical' : 'Cambiar a vista horizontal'}
+          onPress={() => { restablecerZoom(); cambiarOrientacion(); }}
           tamano={TactilMinimo}
-          fondo={vista === 'completa' ? tema.surface : tema.infoSoft}
-          color={vista === 'completa' ? undefined : paleta.acento}
+          fondo={tema.surface}
         />
       </View>
       <GestureDetector gesture={gestos}>
@@ -313,12 +291,22 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
             left: (visor.width - anchoTablero) / 2,
             top: (visor.height - altoTablero) / 2,
           }, transformacion]}>
-            <BarraSala equipo={equipo} unidad={unidad} cambiarUnidad={cambiarUnidad} compacta={compacta} cargando={cargando} proximaActualizacion={proximaActualizacion} />
-            {alternativa ? [tarjetas, tendencia, indicadores] : [indicadores, tarjetas, tendencia]}
+            <BarraSala equipo={equipo} unidad={unidad} cambiarUnidad={cambiarUnidad} cargando={cargando} proximaActualizacion={proximaActualizacion} />
+            <View testID="contenido-sala" style={{ flexDirection: panoramica ? 'row' : 'column', gap: Espacio.sm }}>
+              <View style={{ flex: panoramica ? 1 : undefined, minWidth: 0, gap: Espacio.sm }}>
+                {indicadores}
+                {camara}
+              </View>
+              <View style={{ flex: panoramica ? 1.1 : undefined, minWidth: 0, gap: Espacio.sm }}>
+                {tarjetas}
+                {tendencia}
+              </View>
+            </View>
           </Animated.View>
         </View>
       </GestureDetector>
       {editandoRango ? <PanelRangoPersonalizadoMp
+        horizontal={horizontal}
         aplicado={'from' in consulta ? consulta : null}
         cerrar={() => setEditandoRango(false)}
         guardar={(rango) => { aplicarConsulta(rango); setEditandoRango(false); }}
@@ -327,8 +315,8 @@ export function SalaControlMp({ equipo, unidad, consulta, cambiarUnidad, aplicar
   );
 }
 
-function BarraSala({ equipo, unidad, cambiarUnidad, compacta, cargando, proximaActualizacion }: {
-  equipo: EquipoMp; unidad: UnidadMp; cambiarUnidad: () => void; compacta: boolean; cargando: boolean; proximaActualizacion?: number | null;
+function BarraSala({ equipo, unidad, cambiarUnidad, cargando, proximaActualizacion }: {
+  equipo: EquipoMp; unidad: UnidadMp; cambiarUnidad: () => void; cargando: boolean; proximaActualizacion?: number | null;
 }) {
   const tema = useTheme();
   const paleta = ColoresSalaMp[useEsquema()];
@@ -341,10 +329,8 @@ function BarraSala({ equipo, unidad, cambiarUnidad, compacta, cargando, proximaA
   const estado = estadoEquipoMp(ultima, ahora);
   const color = estado === 'En línea' ? paleta.normal : estado === 'Desactualizado' ? tema.warning : paleta.alerta;
   const avance = proximaActualizacion ? Math.round(100 * Math.max(0, Math.min(1, 1 - (proximaActualizacion - ahora) / 60000))) : 0;
-  const metadatos = (compacta
-    ? [['Punto', equipo.ubicacion]]
-    : [['Faena', equipo.faena], ['Punto', equipo.ubicacion], ['Partícula', ETIQUETAS_MP[equipo.particula_medida]], ['Línea base', medicion(equipo.linea_base * 1000, unidad)]]
-  ).filter(([, valor]) => valor);
+  const metadatos = [['Faena', equipo.faena], ['Punto', equipo.ubicacion], ['Partícula', ETIQUETAS_MP[equipo.particula_medida]], ['Línea base', medicion(equipo.linea_base * 1000, unidad)]]
+    .filter(([, valor]) => valor);
 
   return (
     <View style={[estilos.panel, { borderColor: tema.border, backgroundColor: paleta.panel }]}>
@@ -354,17 +340,17 @@ function BarraSala({ equipo, unidad, cambiarUnidad, compacta, cargando, proximaA
           <View style={{ flex: 1 }}>
             <Texto variante="rotulo" style={{ color }}>{estado === 'Desactualizado' ? 'Señal desactualizada' : estado}</Texto>
             <Texto variante="cuerpoMedio" numberOfLines={2}>{equipo.nombre}</Texto>
-            {!compacta ? <Texto variante="secundario">{[equipo.numero_serie, equipo.device_id].filter(Boolean).join(' / ')}</Texto> : null}
+            <Texto variante="secundario">{[equipo.numero_serie, equipo.device_id].filter(Boolean).join(' / ')}</Texto>
           </View>
         </View>
         <View style={estilos.reloj}>
           <Texto variante="rotulo">Último dato</Texto>
           <Texto variante="secundarioMedio">{haceCuanto(instanteMp(ultima))}</Texto>
         </View>
-        {!compacta ? <View style={estilos.reloj}>
+        <View style={estilos.reloj}>
           <Texto variante="destacado" style={{ fontVariant: ['tabular-nums'] }}>{horaLocalMp(ahora, true)}</Texto>
           <Texto variante="secundario">{fechaCortaMp(ahora)}</Texto>
-        </View> : null}
+        </View>
         <SegmentosSala etiqueta="Unidad de medida" opciones={UNIDADES} activa={unidad} elegir={(seleccion) => { if (seleccion !== unidad) cambiarUnidad(); }} />
       </View>
       {metadatos.length ? <View style={[estilos.fila, { flexWrap: 'wrap' }]}>

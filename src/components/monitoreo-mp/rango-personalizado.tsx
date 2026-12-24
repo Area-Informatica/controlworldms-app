@@ -11,10 +11,11 @@ import { fechaHoraMp, fechaParaCampoMp } from '@/lib/monitoreo-mp';
 
 export type RangoPersonalizadoMp = { from: string; to: string };
 
-export function PanelRangoPersonalizadoMp({ aplicado, cerrar, guardar }: {
+export function PanelRangoPersonalizadoMp({ aplicado, cerrar, guardar, horizontal = false }: {
   aplicado: RangoPersonalizadoMp | null;
   cerrar: () => void;
   guardar: (rango: RangoPersonalizadoMp) => void;
+  horizontal?: boolean;
 }) {
   const [desde, setDesde] = useState(() => fechaParaCampoMp(aplicado?.from));
   const [hasta, setHasta] = useState(() => fechaParaCampoMp(aplicado?.to));
@@ -31,7 +32,7 @@ export function PanelRangoPersonalizadoMp({ aplicado, cerrar, guardar }: {
   }
 
   return (
-    <PanelMp titulo="Rango personalizado" cerrar={cerrar}>
+    <PanelMp titulo="Rango personalizado" cerrar={cerrar} horizontal={horizontal}>
       <View style={{ gap: Espacio.md }}>
         <Texto variante="secundario">Hora de Chile continental (America/Santiago).</Texto>
         <Campo rotulo="Desde (AAAA-MM-DD HH:mm)" value={desde} onChangeText={setDesde} placeholder="2026-12-01 08:00" />

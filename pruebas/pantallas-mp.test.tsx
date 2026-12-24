@@ -41,8 +41,9 @@ let mockHistorial: LecturaMp[] = [mockEquipo.ultima_lectura];
 let mockEquipoActual: EquipoMp = mockEquipo;
 let mockRangos: Record<string, { pm10: number | null; disponibilidad: number }> = {};
 let mockCargaRangos: Record<string, 'inicial' | 'cargando' | 'error'> = {};
-let mockArrastreGrafico: { activateAfterLongPress: number; onActivate: (evento: { x: number }) => void; onUpdate: (evento: { x: number; numberOfPointers: number }) => void };
+let mockArrastreGrafico: { activeOffsetX: number[]; failOffsetY: number[]; onActivate: (evento: { x: number }) => void; onUpdate: (evento: { x: number; numberOfPointers: number }) => void };
 const mockConsultar = jest.fn();
+const mockOpcionesPantalla = jest.fn();
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
   GestureHandlerRootView: ({ children }: { children: unknown }) => children,
@@ -50,7 +51,7 @@ jest.mock('react-native-gesture-handler', () => ({
 }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
-  Stack: { Screen: () => null },
+  Stack: { Screen: ({ options }: { options: unknown }) => { mockOpcionesPantalla(options); return null; } },
   useLocalSearchParams: () => ({ id: mockId }),
   useIsFocused: () => mockEnfocada,
   useFocusEffect: () => {},
@@ -65,11 +66,12 @@ jest.mock('@/components/monitoreo-mp/mapa', () => ({ MapaMp: ({ seleccionar, amp
     ampliar ? React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Pantalla completa', onPress: ampliar }, React.createElement(Text, null, 'Pantalla completa')) : null,
   );
 } }));
-jest.mock('@/components/monitoreo-mp/sala-control', () => ({ SalaControlMp: ({ salir, unidad, cambiarUnidad }: { salir: () => void; unidad: string; cambiarUnidad: () => void }) => {
+jest.mock('@/components/monitoreo-mp/sala-control', () => ({ SalaControlMp: ({ salir, unidad, cambiarUnidad, horizontal, cambiarOrientacion }: { salir: () => void; unidad: string; cambiarUnidad: () => void; horizontal: boolean; cambiarOrientacion: () => void }) => {
   const React = require('react');
   const { Pressable, Text } = require('react-native');
   return React.createElement(React.Fragment, null,
     React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: 'Salir de sala', onPress: salir }, React.createElement(Text, null, 'Consola de sala de control')),
+    React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: horizontal ? 'Cambiar a vista vertical' : 'Cambiar a vista horizontal', onPress: cambiarOrientacion }),
     React.createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: `Unidad de sala: ${unidad}`, onPress: cambiarUnidad }));
 } }));
 jest.mock('@/lib/api', () => ({ api: jest.fn(async () => ({ data: {} })) }));
@@ -178,8 +180,10 @@ test('el resumen conserva el margen del contenido y reserva el borde del panel p
   expect(pista()).toHaveStyle({ right: 2, opacity: 1 });
 });
 
-test('el detalle de un punto se cierra al tocar fuera del gráfico y se sustituye al elegir otro punto', async () => {
-  mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }];
+test('el cursor y el detalle siguen el arrastre del gráfico y se cierran al tocar fuera', async () => {
+  mockHistorial = [mockEquipo.ultima_lectura,
+    { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' },
+    { ...mockEquipo.ultima_lectura, pm10: 3000, sensor_timestamp: '2026-12-16T12:02:00Z' }];
   await render(<MonitoreoMp />);
   await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen' }));
   const grafico = screen.getByTestId('area-grafico-mp');
@@ -188,17 +192,32 @@ test('el detalle de un punto se cierra al tocar fuera del gráfico y se sustituy
 
   await fireEvent.press(seleccion, { nativeEvent: { locationX: 0 } });
   expect(screen.getByText('Eficiencia: 90%')).toBeTruthy();
+  expect(screen.getByTestId('cursor-seleccion-mp')).toHaveStyle({ left: '0%' });
   await fireEvent(screen.getByLabelText('Disponibilidad, 90%'), 'touchStart', { nativeEvent: {} });
   expect(screen.queryByText('Eficiencia: 90%')).toBeNull();
+  expect(screen.queryByTestId('cursor-seleccion-mp')).toBeNull();
 
   await fireEvent.press(seleccion, { nativeEvent: { locationX: 240 } });
+  expect(screen.getByText('Eficiencia: 70%')).toBeTruthy();
+  expect(screen.getByTestId('cursor-seleccion-mp')).toHaveStyle({ left: '100%' });
+  const stopPropagation = jest.fn();
+  await fireEvent(grafico, 'touchStart', { nativeEvent: {}, stopPropagation });
+  expect(stopPropagation).toHaveBeenCalled();
+  expect(screen.getByText('Eficiencia: 70%')).toBeTruthy();
+
+  await fireEvent(seleccion, 'pressIn', { nativeEvent: { locationX: 240 } });
+  await fireEvent(seleccion, 'pressMove', { nativeEvent: { locationX: 120, touches: [{}] } });
+  expect(screen.getByTestId('cursor-seleccion-mp')).toHaveStyle({ left: '50%' });
+  expect(screen.getByText('16/12/2026 09:01:00')).toBeTruthy();
   expect(screen.getByText('Eficiencia: 80%')).toBeTruthy();
-  await fireEvent(grafico, 'touchStart', { nativeEvent: {} });
-  await fireEvent.press(seleccion, { nativeEvent: { locationX: 0 } });
+  await act(() => mockArrastreGrafico.onUpdate({ x: 0, numberOfPointers: 1 }));
+  expect(screen.getByTestId('cursor-seleccion-mp')).toHaveStyle({ left: '0%' });
+  expect(screen.getByText('16/12/2026 09:00:00')).toBeTruthy();
   expect(screen.getByText('Eficiencia: 90%')).toBeTruthy();
   expect(screen.queryByText('Eficiencia: 80%')).toBeNull();
   await fireEvent(screen.getByRole('header', { name: 'Resumen del equipo' }), 'touchStart', { nativeEvent: {} });
   expect(screen.queryByText(/^Eficiencia: /)).toBeNull();
+  expect(screen.queryByTestId('cursor-seleccion-mp')).toBeNull();
 });
 
 test('el resumen conserva la altura de las mediciones mientras espera las lecturas de otro rango', async () => {
@@ -428,11 +447,18 @@ test('el marcador selecciona el equipo y el mapa se puede ocultar', async () => 
   expect(screen.getByRole('button', { name: 'Ver mapa' })).toBeTruthy();
 });
 
-test('la sala de control puede abrirse y cerrarse sin perder el detalle', async () => {
+test('la orientación horizontal solo se solicita dentro de la sala de control y se restablece al salir', async () => {
   await render(<DetalleMp />);
+  expect(mockOpcionesPantalla).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'portrait_up' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Sala de control' }));
   expect(screen.getByText('Consola de sala de control')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cambiar a vista horizontal' }));
+  expect(mockOpcionesPantalla).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'landscape' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cambiar a vista vertical' }));
+  expect(mockOpcionesPantalla).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'portrait_up' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cambiar a vista horizontal' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Salir de sala' }));
+  expect(mockOpcionesPantalla).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'portrait_up' }));
   expect(screen.getByRole('tab', { name: 'Monitoreo en tiempo real' })).toBeTruthy();
 });
 
@@ -511,15 +537,19 @@ test('la unidad elegida se comparte entre el tablero, el detalle y los reportes'
   expect(screen.getByRole('button', { name: 'Unidad: µg/m³' })).toBeTruthy();
 });
 
-test('los gráficos permiten recorrer las lecturas y fechas mediante una pulsación mantenida', async () => {
+test('los gráficos seleccionan al apoyar el dedo y siguen el movimiento sin esperar ni soltar', async () => {
   mockHistorial = [mockEquipo.ultima_lectura, { ...mockEquipo.ultima_lectura, pm10: 2000, sensor_timestamp: '2026-12-16T12:01:00Z' }, { ...mockEquipo.ultima_lectura, pm10: 3000, sensor_timestamp: '2026-12-16T12:02:00Z' }];
   await render(<DetalleMp />);
   await fireEvent(screen.getByTestId('area-grafico-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 184 } } });
-  expect(mockArrastreGrafico.activateAfterLongPress).toBe(250);
-  await fireEvent.press(screen.getByRole('adjustable', { name: 'Gráfico de concentración' }), { nativeEvent: { locationX: 0 } });
+  expect(mockArrastreGrafico).not.toHaveProperty('activateAfterLongPress');
+  expect(mockArrastreGrafico.activeOffsetX).toEqual([-1, 1]);
+  expect(mockArrastreGrafico.failOffsetY).toEqual([-10, 10]);
+  const concentracion = screen.getByRole('adjustable', { name: 'Gráfico de concentración' });
+  expect(concentracion.props.onLongPress).toBeUndefined();
+  await fireEvent(concentracion, 'pressIn', { nativeEvent: { locationX: 0 } });
   expect(screen.getByText(`PM10 ${(1000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
   expect(screen.getAllByText('16/12/2026 09:00:00').length).toBeGreaterThanOrEqual(2);
-  await act(() => mockArrastreGrafico.onActivate({ x: 120 }));
+  await fireEvent(concentracion, 'pressMove', { nativeEvent: { locationX: 120, touches: [{}] } });
   expect(screen.getByText(`PM10 ${(2000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
   await act(() => mockArrastreGrafico.onUpdate({ x: 260, numberOfPointers: 1 }));
   expect(screen.getByText(`PM10 ${(3000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
@@ -527,15 +557,26 @@ test('los gráficos permiten recorrer las lecturas y fechas mediante una pulsaci
   expect(screen.getByText(`PM10 ${(3000).toLocaleString('es-CL', { minimumFractionDigits: 2 })} µg/m³`)).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Reporte mensual' }));
   await fireEvent(screen.getByTestId('area-grafico-reporte-mp'), 'layout', { nativeEvent: { layout: { width: 240, height: 224 } } });
-  await act(() => mockArrastreGrafico.onActivate({ x: 10 }));
+  await fireEvent(screen.getByRole('adjustable', { name: 'Gráfico de concentración y eficiencia' }), 'pressIn', { nativeEvent: { locationX: 10 } });
   expect(screen.getByText('01/12/2026')).toBeTruthy();
   await act(() => mockArrastreGrafico.onUpdate({ x: 180, numberOfPointers: 1 }));
   expect(screen.getByText('02/12/2026')).toBeTruthy();
   await act(() => mockArrastreGrafico.onUpdate({ x: -10, numberOfPointers: 1 }));
   expect(screen.getByText('01/12/2026')).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Reporte semanal' }));
+  for (const grafico of screen.getAllByTestId('area-grafico-reporte-mp')) {
+    await fireEvent(grafico, 'layout', { nativeEvent: { layout: { width: 240, height: 200 } } });
+  }
+  const tendencias = screen.getAllByRole('adjustable', { name: 'Gráfico de concentración y eficiencia' });
+  expect(tendencias).toHaveLength(2);
+  for (const grafico of tendencias) {
+    await fireEvent(grafico, 'pressIn', { nativeEvent: { locationX: 10 } });
+    await fireEvent(grafico, 'pressMove', { nativeEvent: { locationX: 180, touches: [{}] } });
+  }
+  expect(screen.getByText('15/12/2026 · Turno día')).toBeTruthy();
+  expect(screen.getByText('15/12/2026 · Turno noche')).toBeTruthy();
   await fireEvent(screen.getByTestId('disponibilidad-noche'), 'layout', { nativeEvent: { layout: { width: 240, height: 44 } } });
-  await act(() => mockArrastreGrafico.onActivate({ x: 10 }));
+  await fireEvent(screen.getByRole('button', { name: 'Lun 14/12, Turno noche, 80%' }), 'pressIn');
   expect(screen.getByRole('button', { name: 'Lun 14/12, Turno noche, 80%', selected: true })).toBeTruthy();
   await act(() => mockArrastreGrafico.onUpdate({ x: 180, numberOfPointers: 1 }));
   expect(screen.getByRole('button', { name: 'Mar 15/12, Turno noche, 50%', selected: true })).toBeTruthy();

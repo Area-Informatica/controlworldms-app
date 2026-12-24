@@ -29,6 +29,7 @@ import type { DisponibilidadMp, EquipoMp, LecturaMp, ParticulaMp } from '@/types
 type Detalle = { equipo: EquipoMp; lecturas: LecturaMp[]; capacidades: { ver_camara: boolean } };
 type Resumen = { historial: LecturaMp[]; promedios: Record<ParticulaMp, number | null> & { count: number }; disponibilidad: DisponibilidadMp };
 type Seccion = 'monitoreo' | 'semanal' | 'mensual';
+type OrientacionSala = 'vertical' | 'horizontal';
 
 export default function DetalleMp() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,7 +43,7 @@ export default function DetalleMp() {
   const { datos, error, cargando, enLinea, cargar, proximaActualizacion } = useConsultaMp<Detalle>(ruta);
   const [seccion, setSeccion] = useState<Seccion>('monitoreo');
   const { unidad, cambiarUnidad } = useUnidadMp();
-  const [sala, setSala] = useState(false);
+  const [sala, setSala] = useState<OrientacionSala | null>(null);
   const [rango, setRango] = useState('6h');
   const [personalizado, setPersonalizado] = useState<RangoPersonalizadoMp | null>(null);
   const [informe, setInforme] = useState<{ tipo: 'semanal' | 'mensual'; fecha: Date } | null>(null);
@@ -55,7 +56,7 @@ export default function DetalleMp() {
   }
 
   return <View style={{ flex: 1, backgroundColor: tema.background }}>
-  <Stack.Screen options={{ headerShown: !sala }} />
+  <Stack.Screen options={{ headerShown: !sala, orientation: sala === 'horizontal' && datos && enLinea ? 'landscape' : 'portrait_up' }} />
   {sala && datos && enLinea ? <SalaControlMp equipo={datos.equipo} unidad={unidad} consulta={personalizado ?? { range: rango }} cambiarUnidad={cambiarUnidad} aplicarConsulta={(consulta) => {
     if ('range' in consulta) {
       setRango(consulta.range);
@@ -63,15 +64,15 @@ export default function DetalleMp() {
     } else {
       setPersonalizado(consulta);
     }
-  }} verCamara={datos.capacidades.ver_camara} salir={() => setSala(false)} /> : <ScrollConIndicador key={`${device}/${seccion}`} ref={contenido} testID="contenido-detalle-mp" style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
-    {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(false)} /> : null}
+  }} verCamara={datos.capacidades.ver_camara} horizontal={sala === 'horizontal'} cambiarOrientacion={() => setSala(sala === 'horizontal' ? 'vertical' : 'horizontal')} salir={() => setSala(null)} /> : <ScrollConIndicador key={`${device}/${seccion}`} ref={contenido} testID="contenido-detalle-mp" style={{ flex: 1 }} contentContainerStyle={{ padding: Espacio.lg, paddingBottom: Espacio.xxxl, gap: Espacio.md }} refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} tintColor={tema.tint} />}>
+    {sala ? <Boton titulo="Salir de sala de control" variante="secundario" onPress={() => setSala(null)} /> : null}
     {!enLinea ? <Aviso tono="warning" titulo="Sin conexión">El monitoreo requiere conexión a internet.</Aviso> : null}
     {error && enLinea ? <Aviso tono="danger" accion={{ titulo: 'Reintentar', onPress: cargar }}>{error}</Aviso> : null}
     {cargando && !datos ? <Cargando /> : null}
     {datos && enLinea ? <>
       {seccion === 'monitoreo' ? <>
         <CabeceraMonitoreoMp equipo={datos.equipo} unidad={unidad} cargando={cargando} proximaActualizacion={proximaActualizacion} abrirPdf={esSalaDeControl || demo ? undefined : () => setInforme({ tipo: 'semanal', fecha: fechaCalendarioMp() })} />
-        <Boton titulo="Sala de control" variante="secundario" icono="expand-outline" onPress={() => setSala(true)} />
+        <Boton titulo="Sala de control" variante="secundario" icono="expand-outline" onPress={() => setSala('vertical')} />
         <MonitoreoEquipo equipo={datos.equipo} lecturas={datos.lecturas} unidad={unidad} cambiarUnidad={cambiarUnidad} verCamara={datos.capacidades.ver_camara} rango={rango} setRango={setRango} personalizado={personalizado} setPersonalizado={setPersonalizado} />
       </> : !esSalaDeControl ? (
         <ReporteMp

@@ -21,6 +21,7 @@ export default function LayoutApp() {
   return (
     <Stack
       screenOptions={{
+        orientation: "portrait_up",
         headerStyle: { backgroundColor: tema.surface },
         headerTintColor: tema.tint,
         headerTitleStyle: { fontFamily: Fuentes.semibold, color: tema.text },
