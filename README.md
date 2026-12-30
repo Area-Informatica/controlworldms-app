@@ -12,6 +12,8 @@ la app aparece en la web igual que uno hecho en el navegador.
   y visor en vivo para Imou y cámaras IP mediante MediaMTX. Requiere conexión.
 - **Monitoreo MP**: equipos autorizados, lecturas, mapa, reportes semanales y mensuales,
   notas y alertas. Requiere conexión y se abre desde Inicio.
+- **Permisos laborales**: solicitudes por horas o días, firma del trabajador, seguimiento
+  y envío automático al recuperar conexión. Las vacaciones se habilitarán más adelante.
 - **Ingreso** con el mismo correo y contraseña de la web (incluye verificación en dos pasos).
 - **Vehículos**: listado y búsqueda por patente, para **consultar** la documentación.
 - **Documentación a mano**: estado de cada documento (vigente, por vencer, vencido, faltante)
@@ -21,8 +23,8 @@ la app aparece en la web igual que uno hecho en el navegador.
   **Solo se puede iniciar escaneando el QR pegado en el vehículo**, para asegurar que el
   conductor está frente a él (ver "Quién ve qué").
 - **Historial** de los checklists propios, con detalle, fotos, firmas y PDF.
-- **Funciona sin conexión**: se puede llenar y firmar un checklist sin señal; se envía solo
-  cuando vuelve la conexión.
+- **Funciona sin conexión**: se pueden llenar y firmar checklists y permisos sin señal;
+  se envían automáticamente cuando vuelve la conexión.
 
 ## Puesta en marcha
 
@@ -31,7 +33,7 @@ la app aparece en la web igual que uno hecho en el navegador.
 La app usa la API `/api/app/v1`, que vive en el backend Laravel.
 
 ```bash
-php artisan migrate          # agrega client_uuid a tb_registro_checklist_vehiculo
+php artisan migrate          # checklist y envíos idempotentes de permisos
 php artisan serve --host=0.0.0.0 --port=8000   # 0.0.0.0 para que el teléfono llegue por la red
 ```
 
@@ -59,6 +61,9 @@ Todos los módulos que usa la app vienen incluidos en Expo Go.
 
 - `.env` apunta a producción (`https://controlworldms.cl`); `.env.local` lo sobreescribe en
   desarrollo y no se sube al repositorio.
+- El perfil `production` de `eas.json` fija `EXPO_PUBLIC_API_URL=https://controlworldms.cl`
+  y desactiva la demostración. El AAB de Play Store usa así la API pública aunque el
+  computador tenga una dirección local configurada para desarrollo.
 - En desarrollo la dirección del servidor también se puede cambiar en el teléfono: pantalla
   de ingreso → enlace del servidor al pie. En la app publicada ese enlace no existe: el
   servidor es el que se compiló (ver "Seguridad de la sesión").
@@ -104,6 +109,22 @@ Los informes descargados quedan en la carpeta temporal de la app, que se limpia 
 sesión.
 La versión móvil no incluye el reporte anual. El backend y la app se deben desplegar
 conjuntamente para habilitar este módulo.
+
+### Permisos laborales
+
+El módulo aparece en Inicio para las cuentas habilitadas por la API (`solicitar-permiso-laboral`).
+Consulta cargos, ubicaciones y jefaturas del servidor; después de cargar el catálogo una vez,
+se puede completar y firmar una solicitud sin conexión. La solicitud queda en SQLite con su
+firma en los documentos de la app y se envía al recuperar señal. El backend identifica cada
+envío mediante `client_uuid`, por lo que un reintento tras perder la respuesta no duplica el
+permiso ni sus correos. Las validaciones finales se ejecutan en el servidor; si el catálogo
+cambió o la solicitud ya no es válida, queda marcada para atención en el teléfono.
+
+Las solicitudes por horas pueden ser con goce hasta el límite definido por el backend; las
+solicitudes por días son sin goce. La app muestra ese cálculo antes de firmar. El módulo
+incluye el espacio de Vacaciones como próximamente, sin enviar solicitudes de ese tipo.
+Despliegue la migración de `client_uuid` del proyecto `../controlworldms` antes de activar
+el módulo en producción.
 
 #### Demostración en desarrollo
 
@@ -275,11 +296,15 @@ Autenticación con token personal de Sanctum (`Authorization: Bearer …`). Cód
 | GET    | `/checklists`                               | Historial propio (paginado, filtro por estado) |
 | POST   | `/checklists`                               | Crea un checklist (multipart, idempotente)     |
 | GET    | `/checklists/{id}` · `/checklists/{id}/pdf` | Detalle · PDF                                  |
+| GET    | `/permisos/catalogo`                          | Cargos, ubicaciones, jefaturas y reglas      |
+| GET    | `/permisos?vista=propios`                     | Solicitudes propias                          |
+| POST   | `/permisos`                                   | Registra una solicitud firmada e idempotente |
+| GET    | `/permisos/{id}`                              | Detalle y estado de una solicitud            |
 
 ## Verificación
 
 ```bash
-npm test             # 53 pruebas: reglas, cola sin conexión (SQLite real) y pantallas
+npm test             # reglas, colas sin conexión (SQLite real) y pantallas
 npm run typecheck
 npm run lint
 npx expo-doctor

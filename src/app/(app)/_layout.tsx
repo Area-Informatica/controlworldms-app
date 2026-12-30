@@ -60,6 +60,11 @@ export default function LayoutApp() {
         <Stack.Screen name="monitoreo-mp/index" options={{ title: "Monitoreo MP", ...cabeceraMarca }} />
         <Stack.Screen name="monitoreo-mp/[id]" options={{ title: "Detalle del equipo" }} />
       </Stack.Protected>
+      <Stack.Protected guard={puedeAccederModulo(usuario, "permisos")}>
+        <Stack.Screen name="permisos/index" options={{ title: "Permisos", ...cabeceraMarca }} />
+        <Stack.Screen name="permisos/nuevo" options={{ title: "Solicitar permiso" }} />
+        <Stack.Screen name="permisos/[id]" options={{ title: "Detalle del permiso" }} />
+      </Stack.Protected>
       <Stack.Screen name="visor" options={{ title: "Documento" }} />
     </Stack>
   );

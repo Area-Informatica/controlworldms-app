@@ -7,7 +7,7 @@ import * as SQLite from 'expo-sqlite';
  *  - checklists_pendientes: la cola de checklists hechos en el teléfono que todavía no
  *    llegan al servidor.
  */
-const VERSION = 1;
+const VERSION = 2;
 
 let instancia: SQLite.SQLiteDatabase | null = null;
 let preparando: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -60,6 +60,25 @@ async function migrar(db: SQLite.SQLiteDatabase) {
       );
 
       CREATE INDEX IF NOT EXISTS idx_pendientes_usuario ON checklists_pendientes (usuario_id, estado);
+    `);
+  }
+
+  if (actual < 2) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS permisos_pendientes (
+        uuid TEXT PRIMARY KEY NOT NULL,
+        usuario_id INTEGER NOT NULL,
+        solicitud TEXT NOT NULL,
+        estado TEXT NOT NULL DEFAULT 'pendiente',
+        intentos INTEGER NOT NULL DEFAULT 0,
+        ultimo_error TEXT,
+        creado_en TEXT NOT NULL,
+        registro_id INTEGER,
+        enviado_en TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_permisos_pendientes_usuario
+        ON permisos_pendientes (usuario_id, estado);
     `);
   }
 

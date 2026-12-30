@@ -24,6 +24,7 @@ export default function Inicio() {
   const checklist = puedeAccederModulo(usuario, "checklist");
   const camaras = puedeAccederModulo(usuario, "camaras");
   const monitoreo = puedeAccederModulo(usuario, "monitoreo_mp");
+  const permisos = puedeAccederModulo(usuario, "permisos");
 
   useFocusEffect(useCallback(() => {
     const actualizarSaludo = () => setSaludo(saludoPorHora());
@@ -151,7 +152,31 @@ export default function Inicio() {
             <Ionicons name="chevron-forward" size={20} color={tema.textMuted} />
           </Pressable>
         ) : null}
-        {!checklist && !camaras && !monitoreo ? (
+        {permisos ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Abrir Permisos"
+            onPress={() => router.push("/permisos" as Href)}
+            style={({ pressed }) => ({
+              padding: Espacio.lg,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: tema.border,
+              backgroundColor: pressed ? tema.surfaceAlt : tema.surface,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: Espacio.md,
+            })}
+          >
+            <View style={estiloIcono}><Ionicons name="document-text-outline" size={28} color={tema.tint} /></View>
+            <View style={{ flex: 1, gap: Espacio.xs }}>
+              <Texto variante="destacado">Permisos</Texto>
+              <Texto variante="secundario">Solicitudes laborales y seguimiento</Texto>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={tema.textMuted} />
+          </Pressable>
+        ) : null}
+        {!checklist && !camaras && !monitoreo && !permisos ? (
           <EstadoVacio
             icono="lock-closed-outline"
             titulo="Sin módulos habilitados"

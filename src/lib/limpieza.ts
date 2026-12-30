@@ -26,5 +26,6 @@ export async function borrarDatosDeSesion(): Promise<void> {
     // Claves de src/lib/historial.ts: listado por usuario y detalle de cada checklist.
     borrarCachePorPrefijo('historial:').catch(() => {}),
     borrarCachePorPrefijo('checklist:').catch(() => {}),
+    borrarCachePorPrefijo('permisos:').catch(() => {}),
   ]);
 }

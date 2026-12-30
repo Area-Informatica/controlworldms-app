@@ -9,7 +9,7 @@ export type Usuario = {
   email: string;
   foto_url: string | null;
   roles: string[];
-  modulos?: ("checklist" | "camaras" | "monitoreo_mp")[];
+  modulos?: ("checklist" | "camaras" | "monitoreo_mp" | "permisos")[];
 };
 
 export type ParticulaMp = 'pm1' | 'pm25' | 'pm4' | 'pm10' | 'tsp_average';
@@ -216,6 +216,82 @@ export type Historial = {
     aprobados: number;
     rechazados: number;
   };
+};
+
+export type CatalogoPermisos = {
+  generado_en: string;
+  zona_horaria: string;
+  usuario: { id: number; nombre: string };
+  cargos: { id: number; nombre: string }[];
+  ubicaciones: { id: number; nombre: string }[];
+  jefes: { id: number; nombre: string; email: string }[];
+  horarios_oficina: { nombre: string; inicio: string; fin: string }[];
+  reglas: {
+    motivo_max_caracteres: number;
+    minutos_con_goce: number;
+    fecha_minima_horas: string;
+    fecha_minima_dias: string;
+    dias_habiles: number[];
+    firma_mime: "image/png";
+    firma_max_bytes: number;
+  };
+};
+
+export type SolicitudPermisoLocal = {
+  rut: string;
+  cargo_id: number;
+  ubicacion_id: number;
+  motivo: string;
+  jefe_directo_id: number;
+  unidad: "horas" | "dias";
+  fecha_inicio: string;
+  fecha_fin: string;
+  hora_inicio: string;
+  hora_fin: string;
+  firma_uri: string;
+};
+
+export type PermisoResumen = {
+  id: number;
+  estado: "pendiente" | "aprobado" | "rechazado";
+  solicitante: { id: number; nombre: string };
+  jefe_directo: { id: number; nombre: string };
+  rut: string;
+  cargo: string;
+  ubicacion: string;
+  motivo: string;
+  unidad: "horas" | "dias";
+  fecha_inicio: string;
+  fecha_fin: string;
+  fecha_fin_inclusiva: string;
+  dias_habiles: number | null;
+  minutos_solicitados: number | null;
+  con_goce: boolean;
+  creado_en: string;
+  firmado_trabajador_en: string;
+  resuelto_en: string | null;
+  motivo_rechazo: string | null;
+  puede_resolver: boolean;
+  pdf_url: string | null;
+};
+
+export type ListaPermisos = {
+  data: PermisoResumen[];
+  meta: { pagina: number; ultima_pagina: number; total: number };
+};
+
+export type EstadoEnvioPermiso = "pendiente" | "enviando" | "error" | "enviado";
+
+export type PermisoPendiente = {
+  uuid: string;
+  usuario_id: number;
+  solicitud: SolicitudPermisoLocal;
+  estado: EstadoEnvioPermiso;
+  intentos: number;
+  ultimo_error: string | null;
+  creado_en: string;
+  registro_id: number | null;
+  enviado_en: string | null;
 };
 
 /* ---------- Checklist en el teléfono (borrador y cola de envío) ---------- */

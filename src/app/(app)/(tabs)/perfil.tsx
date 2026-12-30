@@ -193,9 +193,17 @@ export default function Perfil() {
                 detalle="Equipos autorizados · requiere conexión"
               />
             ) : null}
+            {puedeAccederModulo(usuario, "permisos") ? (
+              <Opcion
+                icono="document-text-outline"
+                titulo="Permisos"
+                detalle="Solicitudes laborales · disponibles sin conexión"
+              />
+            ) : null}
             {!puedeAccederModulo(usuario, "checklist") &&
             !puedeAccederModulo(usuario, "camaras") &&
-            !puedeAccederModulo(usuario, "monitoreo_mp") ? (
+            !puedeAccederModulo(usuario, "monitoreo_mp") &&
+            !puedeAccederModulo(usuario, "permisos") ? (
               <Opcion
                 icono="lock-closed-outline"
                 titulo="Sin módulos habilitados"
